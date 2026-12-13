@@ -8,6 +8,13 @@
 #                                   are applied with m17os-config --apply;
 #                                   prints its result, then restarts the
 #                                   gateway, reconnects WiFi or reboots
+#   admin-helper apply --no-reboot  the same, but never reboots: a change
+#                                   that needs it (a HAT's config.txt lines)
+#                                   waits for "admin-helper reboot", so other
+#                                   settings can be changed first. Until
+#                                   then $RUN/reboot-needed exists, and
+#                                   settings changes leave the gateway
+#                                   running as it is
 #   admin-helper wifi-scan          networks in range:
 #                                   signal<TAB>MHz<TAB>flags<TAB>ssid
 #   admin-helper wifi-configured    the saved WiFi settings, never passwords:
@@ -88,6 +95,9 @@ SYSLOG="${M17OS_SYSLOG:-/var/log/messages}"
 GATEWAY_INI="${M17OS_GATEWAY_INI:-/etc/m17-gateway.ini}"
 GATEWAY_BIN="${M17OS_GATEWAY_BIN:-/opt/m17/m17-gateway/m17-gateway}"
 GATEWAY_INI_MAX=65536
+# Exists while a change waits for a reboot (on a tmpfs, so the reboot
+# clears it); m17-web reads it too
+REBOOT_NEEDED="$RUN/reboot-needed"
 # How long the caller's web response gets before a reconnect or reboot
 DELAY="${M17OS_ACTION_DELAY:-5}"
 
@@ -124,8 +134,11 @@ check_gateway_config() {
 	die "m17-gateway -check-config failed: $err"
 }
 
-# restart_gateway - restart m17-gateway if it starts with the system
+# restart_gateway - restart m17-gateway if it starts with the system. Not
+# while a HAT change waits for a reboot: the gateway would start with the
+# new HAT's settings before the Pi's pins and overlays are set up for it.
 restart_gateway() {
+	[ ! -e "$REBOOT_NEEDED" ] || return 0
 	rc-update show default 2>/dev/null | grep -q '^ *m17-gateway ' &&
 		rc-service m17-gateway restart >/dev/null 2>&1
 	return 0
@@ -176,7 +189,12 @@ job_paths() {
 
 case "${1:-}" in
 	apply)
-		[ $# -eq 1 ] || die "apply takes no arguments"
+		no_reboot=false
+		case "$#:${2:-}" in
+			1:) ;;
+			2:--no-reboot) no_reboot=true ;;
+			*) die "usage: apply [--no-reboot]" ;;
+		esac
 		input=$(cat)
 		out=$(printf '%s\n' "$input" | "$CONFIG" --apply) || die "m17os-config --apply failed"
 		ap=false
@@ -188,19 +206,23 @@ case "${1:-}" in
 		if $ap && printf '%s\n' "$input" | grep -v '^[[:space:]]*$' | grep -qv '^dashboard_password='; then
 			out=$(echo "$out" | sed 's/^network: false$/network: true/')
 		fi
-		echo "$out"
-		reboot_needed=false
-		case "$out" in *"reboot: true"*) reboot_needed=true ;; esac
-		if $reboot_needed; then
-			later reboot
-			exit 0
+		# With a reboot already due, a change to the gateway's settings
+		# waits for it too. The setup wizard (no --no-reboot) ends with it.
+		if [ -e "$REBOOT_NEEDED" ]; then
+			case "$no_reboot:$out" in
+				false:*|*"gateway: true"*) out=$(echo "$out" | sed 's/^reboot: false$/reboot: true/') ;;
+			esac
 		fi
-		case "$out" in *"gateway: true"*)
-			# Restart only a gateway that's meant to run
-			rc-update show default 2>/dev/null | grep -q '^ *m17-gateway ' &&
-				rc-service m17-gateway restart >/dev/null 2>&1
+		echo "$out"
+		case "$out" in *"reboot: true"*)
+			if ! $no_reboot; then
+				later reboot
+				exit 0
+			fi
+			mkdir -p "$RUN" && touch "$REBOOT_NEEDED" || die "can't write $REBOOT_NEEDED"
 			;;
 		esac
+		case "$out" in *"gateway: true"*) restart_gateway ;; esac
 		case "$out" in *"ssh: true"*)
 			# Password logins switched on or off. Sessions already open
 			# stay: dropbear runs one process per connection.
