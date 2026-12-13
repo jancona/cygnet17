@@ -443,6 +443,13 @@ out=$(printf 'module=d\n' | as_admin "doas -n $helper apply" 2>&1); rc=$?
 check "helper apply exit" 0 "$rc"
 case "$out" in *"gateway: true"*) ok ;; *) fail "helper apply: $out" ;; esac
 check "helper apply: module" "D" "$(ini_get /etc/m17-gateway.ini Reflector Module)"
+# A HAT change from the admin pages waits for a reboot instead of starting one
+out=$(printf 'hat=sx1255\n' | as_admin "doas -n $helper apply --no-reboot" 2>&1); rc=$?
+check "helper apply --no-reboot exit" 0 "$rc"
+case "$out" in *"reboot: true"*) ok ;; *) fail "helper apply --no-reboot: $out" ;; esac
+as_admin "test -e /run/m17os/reboot-needed" && ok || fail "m17-web can't see that a reboot is due"
+printf 'hat=cc1200\n' | as_admin "doas -n $helper apply --no-reboot" >/dev/null 2>&1
+rm -f /run/m17os/reboot-needed
 # SSH: status, a key added once, password logins switched with a restart
 # (earlier sections added a key and allowed passwords: start from keys only)
 printf 'enable_ssh_password=false\n' | as_admin "doas -n $helper apply" >/dev/null 2>&1

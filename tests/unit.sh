@@ -709,6 +709,42 @@ helper gateway reload >/dev/null 2>&1; check "gateway reload refused" 2 "$?"
 helper gateway restart now >/dev/null 2>&1; check "gateway extra argument refused" 2 "$?"
 helper gateway restart >/dev/null 2>&1; [ $? -ne 2 ] && ok || fail "gateway restart refused"
 
+# ── admin-helper apply, with and without --no-reboot (stand-in config) ──
+AP="$T/apply"
+mkdir -p "$AP/bin" "$AP/run"
+cat > "$AP/config" <<'EOS'
+#!/bin/sh
+in=$(cat)
+case "$in" in *hat=*) r=true ;; *) r=false ;; esac
+case "$in" in *hat=*|*duplex=*) g=true ;; *) g=false ;; esac
+printf 'reboot: %s\nnetwork: false\ngateway: %s\nssh: false\nhostname: false\n' $r $g
+EOS
+echo 'echo "  m17-gateway | default"' > "$AP/bin/rc-update"
+echo "echo \"\$*\" >> $AP/calls" > "$AP/bin/rc-service"
+echo "echo reboot >> $AP/calls" > "$AP/bin/reboot"
+chmod +x "$AP/config" "$AP/bin/"*
+# The helper sets its own PATH, so run a copy that finds the stand-ins first
+sed "s|^PATH=|PATH=$AP/bin:|" "$REPO_DIR/overlay/usr/local/libexec/m17os/admin-helper" > "$AP/helper"
+# ap SETTING [--no-reboot] - apply it; prints "reboot: X" and what was run
+ap() {
+	: > "$AP/calls"
+	_s="$1"; shift
+	_r=$(printf '%s\n' "$_s" | M17OS_RUN="$AP/run" M17OS_CONFIG="$AP/config" M17OS_ACTION_DELAY=0 sh "$AP/helper" apply "$@" | grep '^reboot:')
+	sleep 0.5
+	_c=$(cat "$AP/calls")
+	echo "$_r${_c:+ $_c}"
+}
+check "apply: gateway restarted" "reboot: false m17-gateway restart" "$(ap duplex=true --no-reboot)"
+check "apply: HAT change reboots" "reboot: true reboot" "$(ap hat=sx1255)"
+[ -e "$AP/run/reboot-needed" ] && fail "apply: reboot marked as waiting" || ok
+check "apply --no-reboot: HAT change waits" "reboot: true" "$(ap hat=sx1255 --no-reboot)"
+[ -e "$AP/run/reboot-needed" ] && ok || fail "apply --no-reboot: waiting reboot not marked"
+check "reboot due: gateway left alone" "reboot: true" "$(ap duplex=true --no-reboot)"
+check "reboot due: other settings unaffected" "reboot: false" "$(ap timezone=UTC --no-reboot)"
+check "reboot due: the wizard reboots" "reboot: true reboot" "$(ap callsign=N0CALL)"
+ap duplex=true --now >/dev/null 2>&1
+check "apply: unknown option refused" "" "$(cat "$AP/calls")"
+
 # ── admin-helper gateway-config-* (stand-in gateway) ─────────────────
 GC="$T/gwconf"
 mkdir -p "$GC/etc/m17-gateway"
