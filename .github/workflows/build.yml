@@ -31,6 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # The image is 32-bit (armhf); QEMU runs its programs
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
+
       - name: Unit tests
         run: docker run --rm -v "$PWD":/repo:ro alpine:3.23 sh /repo/tests/unit.sh
 
@@ -102,6 +107,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
+
+      # The image is 32-bit (armhf); QEMU runs its programs
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
 
       - name: Version
         run: |
@@ -175,7 +185,7 @@ jobs:
             # m17-hotspot-os ${{ env.VERSION }}
 
             Alpine Linux with the Raspberry Pi OS kernel, m17-gateway and the M17 web dashboard,
-            for Raspberry Pi Zero 2 W, 3, 4 and 5 with a CC1200, SX1255 or MMDVM HAT.
+            for Raspberry Pi Zero W, Zero 2 W, 3, 4 and 5 with a CC1200, SX1255 or MMDVM HAT.
 
             - **First install:** write `m17-hotspot-os-${{ env.VERSION }}.img.xz` to an SD card
               (Raspberry Pi Imager or balenaEtcher can write it directly).

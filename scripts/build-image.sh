@@ -10,7 +10,7 @@
 # the host can run ALPINE_ARCH's programs itself, QEMU registered with
 # binfmt_misc (docker/setup-qemu-action in CI, tonistiigi/binfmt locally).
 #
-# ALPINE_ARCH=armhf builds the 32-bit test image (see build.conf).
+# ALPINE_ARCH=aarch64 builds a 64-bit test image (see build.conf).
 #
 # Produces in OUTPUT_DIR:
 #   <name>-<version>.img.xz (+ .sha256)          full image, first install
