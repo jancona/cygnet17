@@ -4,7 +4,7 @@ A ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot: a 
 
 Download the image, write it to a card, boot, and set your callsign. No Raspberry Pi OS install and no installer script. OS updates are installed to a second root partition and roll back automatically if the new version doesn't come up healthy.
 
-> **Status: early development.** Runs on a Raspberry Pi Zero W with an SX1255 HAT, on a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. Tested on the Zero 2 W: first boot, configuration from `m17-config.txt`, the setup wizard over the setup access point from a phone and over the LAN, upgrades in both directions, signature checks, automatic rollback and automatic updates. Other Pi models are untested, and so are CC1200 and MMDVM HATs on the Zero W. The [installer script](https://github.com/M17-Project/m17-hotspot-installer) for Raspberry Pi OS remains the supported way to build a hotspot, and stays that way: this image is an alternative for people who want an appliance.
+> **Status: early development.** Runs on a Raspberry Pi Zero W and a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. Tested on the Zero 2 W: first boot, configuration from `m17-config.txt`, the setup wizard over the setup access point from a phone and over the LAN, upgrades in both directions, signature checks, automatic rollback and automatic updates. Other Pi models are untested. The [installer script](https://github.com/M17-Project/m17-hotspot-installer) for Raspberry Pi OS remains the supported way to build a hotspot, and stays that way: this image is an alternative for people who want an appliance.
 
 ## What's in it
 
