@@ -4,14 +4,14 @@ A ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot: a 
 
 Download the image, write it to a card, boot, and set your callsign. No Raspberry Pi OS install and no installer script. OS updates are installed to a second root partition and roll back automatically if the new version doesn't come up healthy.
 
-> **Status: early development.** Tested on a Raspberry Pi Zero 2 W with an MMDVM_HS_Dual_Hat: first boot, configuration from `m17-config.txt`, the setup wizard over the setup access point from a phone and over the LAN, upgrades in both directions, signature checks, automatic rollback and automatic updates. Other Pi models and the CC1200 and SX1255 HATs are untested. The [installer script](https://github.com/M17-Project/m17-hotspot-installer) for Raspberry Pi OS remains the supported way to build a hotspot, and stays that way: this image is an alternative for people who want an appliance.
+> **Status: early development.** Runs on a Raspberry Pi Zero W and a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. Tested on the Zero 2 W: first boot, configuration from `m17-config.txt`, the setup wizard over the setup access point from a phone and over the LAN, upgrades in both directions, signature checks, automatic rollback and automatic updates. Other Pi models are untested. The [installer script](https://github.com/M17-Project/m17-hotspot-installer) for Raspberry Pi OS remains the supported way to build a hotspot, and stays that way: this image is an alternative for people who want an appliance.
 
 ## What's in it
 
 | | |
 |---|---|
 | **Base** | Alpine Linux userland with the Raspberry Pi OS kernel and firmware, from [RasPINE](https://github.com/MW0MWZ/RasPINE) |
-| **Hardware** | Raspberry Pi Zero 2 W, 3, 4, 5 (64-bit only) |
+| **Hardware** | Raspberry Pi Zero W, Zero 2 W, 3, 4, 5 |
 | **M17** | m17-gateway, rpi-dashboard (nginx + PHP-FPM), the [m17-web](https://github.com/jancona/m17-web) setup wizard, HAT firmware (CC1200, MMDVM_HS, MMDVM) and the SX1255 I2S codec overlay, from the [m17-apk](https://github.com/jancona/m17-apk) package repository; stm32flash |
 | **Updates** | A/B root partitions with boot watchdog, health check and automatic rollback, based on [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS) |
 | **Footprint** | Logs in RAM to spare the SD card, except the dashboard's activity log (one line per event), which is kept on `/data` so recent activity survives reboots; settings on a separate `/data` partition |
@@ -117,14 +117,16 @@ To change the settings later, edit `/var/lib/m17os/autoupdate.conf` (`AUTO_UPDAT
 
 Images are built by GitHub Actions on arm64 runners ([`.github/workflows/build.yml`](.github/workflows/build.yml)): on every push and pull request (as a check), nightly when the kernel or this repository changed (an M17 package change counts once the last release is a week old: hotspots update those in place) or the last release is a month old, and on demand. Releases are named `YYYY.MM.DD.N`.
 
-To build locally you need Linux (arm64, or another host with QEMU registered for arm64, see below) and root:
+To build locally you need Linux, root, and QEMU registered for 32-bit ARM (see below):
 
 ```bash
 sudo apt-get install parted dosfstools e2fsprogs curl xz-utils zstd git rsync fdisk util-linux binutils
 sudo scripts/build-image.sh 2026.11.17.1 out
 ```
 
-**armhf (testing only):** `ALPINE_ARCH=armhf` in the environment of `build-image.sh` or `tests/run-smoke.sh` builds or tests a 32-bit system that also runs on the original Pi Zero W (ARMv6). The [armhf test image](.github/workflows/armhf.yml) workflow builds one as a downloadable artifact, never as a release. Releases are aarch64 and `m17os-upgrade` refuses a release for another architecture, so an armhf hotspot gets package updates but no OS updates, unless `UPDATE_URL` (also from the environment) points it at a server of your own. Building needs QEMU registered for 32-bit ARM, for example with `docker run --rm --privileged tonistiigi/binfmt --install arm`.
+**Architecture:** the image is a 32-bit armhf (ARMv6) system, so that one image runs on every supported Pi, including the original Zero W. The Zero 2 W and later run it on the 64-bit Raspberry Pi kernel. QEMU acts as the Zero W's CPU during the build; register it with, for example, `docker run --rm --privileged tonistiigi/binfmt --install arm`. `ALPINE_ARCH=aarch64` in the environment of `build-image.sh` or `tests/run-smoke.sh` builds or tests a 64-bit system instead, which isn't released.
+
+**Releases up to 2026.12.13.1 were aarch64.** `m17os-upgrade` refuses a release for another architecture, so a hotspot installed from one of those gets no more OS updates. Write the new image to its card to move to armhf.
 
 On a Mac, run the same thing in a privileged `debian:trixie` container (Docker or Colima). The Alpine version and the package repositories are set in [`build.conf`](build.conf). The M17 software's versions are set in [m17-apk](https://github.com/jancona/m17-apk); each release's `manifest.txt` lists the M17 packages it contains.
 
@@ -153,7 +155,6 @@ This repository signs its releases with the key in [`keys/release.pub`](keys/rel
 
 The A/B update system, boot configuration file and `/data` layout come from Pi-Star OS, renamed (`m17os-*`). Changes:
 
-- **aarch64**, so Zero 2 W and later only. (A 32-bit armhf image that also covers the original Zero W can be built for testing; it isn't released.)
 - **Health check hooks** in `/etc/m17os/health.d/` instead of a built-in Pi-Star MCP check.
 - **Reboot on a failed health check**, so a slot that boots but isn't healthy still gets rolled back.
 - **An interrupted upgrade is noticed.** `slot.conf` is written before `config.txt` switches slots. If power fails in between, the watchdog sees that the old slot booted and clears the pending state, instead of marking a slot that never ran as good.

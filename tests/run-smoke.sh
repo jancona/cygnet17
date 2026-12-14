@@ -1,8 +1,8 @@
 #!/bin/sh
 # run-smoke.sh - run tests/smoke-rootfs.sh in a throwaway Alpine container
-# Needs Docker. On an x86 host Docker must be able to run arm64 images
-# (qemu/binfmt); on Apple Silicon or an arm64 Linux host it runs natively.
-# ALPINE_ARCH=armhf tests the 32-bit system, which needs QEMU everywhere.
+# Needs Docker with QEMU registered for 32-bit ARM (see the README), even on
+# an arm64 host: QEMU acts as the Pi Zero W's CPU.
+# ALPINE_ARCH=aarch64 tests a 64-bit system instead, natively on arm64.
 set -eu
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 . "$REPO_DIR/build.conf"
