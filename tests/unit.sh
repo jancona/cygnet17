@@ -786,6 +786,69 @@ out=$(printf '[General]\nCallsign=W1AW\n' | gc gateway-config-save 2>&1); st=$?
 check "old gateway can't check" "2 admin-helper: this m17-gateway can't check settings; update it first" "$st $out"
 check "old gateway: nothing saved" "Callsign=N1ADJ" "$(ini | tail -n 1)"
 
+# ── admin-helper: settings backups ───────────────────────────────────
+BK="$T/bk"
+mkdir -p "$BK/run" "$BK/copies" "$BK/bin" "$BK/etc"
+: > "$BK/marker"
+# m17-web stub: -backup-check passes a file starting "ok", -backup-restore
+# records its arguments
+cat > "$BK/m17-web" <<'EOS'
+#!/bin/sh
+case "$1" in
+	-backup-create) printf 'ZIPDATA' ;;
+	-backup-check) if head -c 2 "$2" | grep -q ok; then echo "hostname=first"; else echo "error: this isn't a ZIP file"; exit 1; fi ;;
+	-backup-restore) echo "$*" > "$BK_LOG"; head -c 2 "$2" | grep -q ok || { echo "error: bad"; exit 1; }; echo restored ;;
+esac
+EOS
+cat > "$BK/hat" <<'EOS'
+#!/bin/sh
+case "$1" in
+	show) echo "Gateway modem type: CC1200v2" ;;
+	set) echo "hat $2" >> "$BK_LOG.hat"; exit 3 ;;
+esac
+EOS
+for c in rc-service reboot; do printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$c" "$BK/calls" > "$BK/bin/$c"; done
+chmod +x "$BK/m17-web" "$BK/hat" "$BK/bin/"*
+bk() {
+	M17OS_RC_SERVICE="$BK/bin/rc-service" M17OS_REBOOT="$BK/bin/reboot" BK_LOG="$BK/restore.args" M17OS_RUN="$BK/run" M17OS_M17_WEB="$BK/m17-web" M17OS_HAT="$BK/hat" \
+		M17OS_BACKUP_COPIES="$BK/copies" M17OS_PW_MARKER="$BK/marker" M17OS_ACTION_DELAY=0 M17OS_LIB="$LIB" \
+		M17OS_EVENT_LOG="$BK/events.log" sh "$REPO_DIR/overlay/usr/local/libexec/m17os/admin-helper" "$@"
+}
+check "backup-create" ZIPDATA "$(bk backup-create)"
+out=$(printf 'okzip' | bk backup-check); st=$?
+check "backup-check ok" "0 hostname=first" "$st $out"
+out=$(printf 'junk' | bk backup-check); st=$?
+check "backup-check refuses" "1 error: this isn't a ZIP file" "$st $out"
+: | bk backup-check >/dev/null 2>&1; check "backup-check with nothing" 2 "$?"
+[ -e "$BK/run/backup-check.zip" ] && fail "backup-check left its file" || ok
+check "no copies" "" "$(bk backup-copies)"
+for n in pre-restore-20261214-100000.zip pre-restore-20261215-100000.zip other.zip; do echo "copy $n" > "$BK/copies/$n"; done
+out=$(bk backup-copies | cut -f 1,2 | tr '\t\n' ' |')
+check "copies, newest first" "pre-restore-20261215-100000.zip 37|pre-restore-20261214-100000.zip 37|" "$out"
+check "a copy" "copy pre-restore-20261214-100000.zip" "$(bk backup-copy pre-restore-20261214-100000.zip)"
+bk backup-copy other.zip >/dev/null 2>&1; check "not a copy's name" 2 "$?"
+bk backup-copy ../../etc/shadow >/dev/null 2>&1; check "a path refused" 2 "$?"
+bk job-start restore >/dev/null 2>&1; check "restore needs restore-start" 2 "$?"
+bk restore-start bogus </dev/null >/dev/null 2>&1; check "restore-start option" 2 "$?"
+
+waitjob() { i=0; while bk job-status restore | grep -qx 'state=running' && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done; }
+printf 'okzip' | bk restore-start keep-identity | grep -q '^started=[0-9]' && ok || fail "restore-start didn't start"
+waitjob; sleep 0.5
+st=$(bk job-status restore)
+echo "$st" | grep -qx 'state=ok' && ok || fail "restore not ok: $st"
+check "restore arguments" "-backup-restore $BK/run/restore.zip -keep-identity" "$(cat "$BK/restore.args")"
+check "HAT set from the restored ini" "hat cc1200" "$(cat "$BK/restore.args.hat")"
+[ -e "$BK/marker" ] && fail "password marker not removed" || ok
+[ -e "$BK/run/restore.zip" ] && fail "restore left the backup in the run directory" || ok
+check "gateway stopped, then reboot" "rc-service m17-gateway stop|reboot " "$(tr '\n' '|' < "$BK/calls" | sed 's/|$//')"
+grep -q 'settings restored from a backup' "$BK/events.log" && ok || fail "restore not in the event log"
+: > "$BK/calls"; touch "$BK/marker"
+printf 'badzip' | bk restore-start >/dev/null
+waitjob; sleep 0.5
+bk job-status restore | grep -qx 'state=failed' && ok || fail "failed restore not reported"
+check "failed restore restarts the gateway, no reboot" "rc-service m17-gateway stop|rc-service m17-gateway start" "$(tr '\n' '|' < "$BK/calls" | sed 's/|$//')"
+[ -e "$BK/marker" ] && ok || fail "failed restore removed the password marker"
+
 # ── m17os-rollback and m17os-upgrade: releases rolled back from ──────
 RB="$T/rbk"
 mkdir -p "$RB/fw/slotA" "$RB/fw/slotB" "$RB/bin" "$RB/tmp"

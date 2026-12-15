@@ -35,6 +35,25 @@
 #   admin-helper reboot
 #   admin-helper shutdown
 #
+# Settings backups (made, checked and restored by m17-web -backup-*):
+#
+#   admin-helper backup-create      a backup of the settings (a ZIP) on stdout
+#   admin-helper backup-check       checks the backup on stdin: prints what
+#                                   it holds (key=value lines, then "error: "
+#                                   and "warning: " lines), exit 1 if it
+#                                   can't be restored
+#   admin-helper restore-start [keep-identity]
+#                                   restores the backup on stdin in the
+#                                   background (job "restore"): stops the
+#                                   gateway, saves a pre-restore copy,
+#                                   writes the files, sets the HAT up for
+#                                   them, then reboots. keep-identity keeps
+#                                   this hotspot's hostname and SSH host
+#                                   keys. Prints started=TIME
+#   admin-helper backup-copies      the pre-restore copies, newest first:
+#                                   name<TAB>bytes<TAB>mtime
+#   admin-helper backup-copy NAME   a pre-restore copy, on stdout
+#
 # For the admin pages:
 #
 #   admin-helper wifi-networks      the saved networks, never passwords:
@@ -57,7 +76,7 @@
 #                                   --install, or m17os-autoupdate
 #                                   --packages, in the background; prints
 #                                   started=TIME
-#   admin-helper job-status check|os-check|os-install|packages
+#   admin-helper job-status check|os-check|os-install|packages|restore
 #                                   state=running|ok|failed, exit=, started=,
 #                                   then its output as "log: " lines
 #   admin-helper rollback           switches to the previous slot and reboots
@@ -95,6 +114,17 @@ SYSLOG="${M17OS_SYSLOG:-/var/log/messages}"
 GATEWAY_INI="${M17OS_GATEWAY_INI:-/etc/m17-gateway.ini}"
 GATEWAY_BIN="${M17OS_GATEWAY_BIN:-/opt/m17/m17-gateway/m17-gateway}"
 GATEWAY_INI_MAX=65536
+M17_WEB="${M17OS_M17_WEB:-/usr/bin/m17-web}"
+HAT="${M17OS_HAT:-/usr/local/bin/m17os-hat}"
+LIB_DIR="${M17OS_LIB:-/usr/local/lib/m17os}"
+BACKUP_COPIES="${M17OS_BACKUP_COPIES:-/data/m17os/backups}"
+BACKUP_MAX=$((5 * 1024 * 1024))
+# Present once this slot's /etc/shadow has the saved password hash (see
+# m17os-config): removed after a restore, so the next boot puts the
+# restored hash in
+PW_MARKER="${M17OS_PW_MARKER:-/etc/.m17os-password-restored}"
+RC_SERVICE="${M17OS_RC_SERVICE:-rc-service}"
+REBOOT="${M17OS_REBOOT:-reboot}"
 # Exists while a change waits for a reboot (on a tmpfs, so the reboot
 # clears it); m17-web reads it too
 REBOOT_NEEDED="$RUN/reboot-needed"
@@ -179,12 +209,70 @@ valid_ssid() {
 }
 
 # job_paths NAME - the status, log and pid files of background job NAME
+JOBS="check os-check os-install packages restore"
 job_paths() {
 	case "$1" in
-		check|os-check|os-install|packages) ;;
+		check|os-check|os-install|packages|restore) ;;
 		*) die "unknown job: $1" ;;
 	esac
 	jstatus="$RUN/job-$1.status"; jlog="$RUN/job-$1.log"; jpid="$RUN/job-$1.pid"
+}
+
+# job_free NAME - dies if job NAME, or any other job, is running
+job_free() {
+	for j in $JOBS; do
+		jp="$RUN/job-$j.pid"
+		pid=$(cat "$jp" 2>/dev/null)
+		if grep -qx 'state=running' "$RUN/job-$j.status" 2>/dev/null && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+			[ "$j" = "$1" ] && die "$1 is already running"
+			die "$j is running"
+		fi
+	done
+}
+
+# read_backup FILE - stdin (a backup, at most BACKUP_MAX bytes) into FILE
+read_backup() {
+	mkdir -p "$RUN"
+	(umask 077; head -c "$((BACKUP_MAX + 1))" > "$1")
+	size=$(wc -c < "$1")
+	[ "$size" -gt 0 ] || { rm -f "$1"; die "no backup on stdin"; }
+	[ "$size" -le "$BACKUP_MAX" ] || { rm -f "$1"; die "the backup is too big"; }
+}
+
+# hat_of_ini - the HAT type m17os-hat sets for the gateway's [Modem] Type
+# ("" if none it knows)
+hat_of_ini() {
+	type=$("$HAT" show 2>/dev/null | sed -n 's/^Gateway modem type: //p' | tr '[:upper:]' '[:lower:]')
+	case "$type" in
+		cc1200*) echo cc1200 ;;
+		sx1255|mmdvm) echo "$type" ;;
+	esac
+}
+
+# restore_job FILE [-keep-identity] - the restore job: the reboot follows
+# once its status is written
+restore_job() {
+	echo "Stopping the gateway"
+	"$RC_SERVICE" m17-gateway stop >/dev/null 2>&1
+	if ! "$M17_WEB" -backup-restore "$@"; then
+		echo "Not restored. Starting the gateway again."
+		"$RC_SERVICE" m17-gateway start >/dev/null 2>&1
+		return 1
+	fi
+	rm -f "$PW_MARKER"
+	hat=$(hat_of_ini)
+	if [ -n "$hat" ]; then
+		"$HAT" set "$hat"
+		case $? in
+			0|3) ;;
+			*) echo "warning: the HAT couldn't be set up for $hat" ;;
+		esac
+	fi
+	# shellcheck source=../../lib/m17os/bootslot.sh
+	( . "$LIB_DIR/bootslot.sh" && slot_event "config: settings restored from a backup (web page)" ) 2>/dev/null
+	sync
+	echo "Restarting the hotspot"
+	return 0
 }
 
 case "${1:-}" in
@@ -419,18 +507,10 @@ case "${1:-}" in
 		;;
 	job-start)
 		[ $# -eq 2 ] || die "usage: job-start check|os-check|os-install|packages"
+		[ "$2" != restore ] || die "use restore-start"
 		job_paths "$2"
 		mkdir -p "$RUN"
-		pid=$(cat "$jpid" 2>/dev/null)
-		if grep -qx 'state=running' "$jstatus" 2>/dev/null && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-			die "$2 is already running"
-		fi
-		for other in check os-check os-install packages; do
-			[ "$other" = "$2" ] && continue
-			opid=$(cat "$RUN/job-$other.pid" 2>/dev/null)
-			grep -qx 'state=running' "$RUN/job-$other.status" 2>/dev/null && [ -n "$opid" ] && kill -0 "$opid" 2>/dev/null &&
-				die "$other is running"
-		done
+		job_free "$2"
 		case "$2" in
 			os-check) prog="$UPGRADE" cmd="--check" ;;
 			os-install) prog="$UPGRADE" cmd="--install" ;;
@@ -455,7 +535,7 @@ case "${1:-}" in
 		echo "started=$started"
 		;;
 	job-status)
-		[ $# -eq 2 ] || die "usage: job-status check|os-check|os-install|packages"
+		[ $# -eq 2 ] || die "usage: job-status check|os-check|os-install|packages|restore"
 		job_paths "$2"
 		[ -f "$jstatus" ] || exit 0
 		pid=$(cat "$jpid" 2>/dev/null)
@@ -516,6 +596,62 @@ case "${1:-}" in
 		rm -f "$RUN/gateway.ini.swap"
 		restart_gateway
 		echo restored
+		;;
+	backup-create)
+		[ $# -eq 1 ] || die "backup-create takes no arguments"
+		exec "$M17_WEB" -backup-create
+		;;
+	backup-check)
+		[ $# -eq 1 ] || die "backup-check takes no arguments"
+		read_backup "$RUN/backup-check.zip"
+		"$M17_WEB" -backup-check "$RUN/backup-check.zip"
+		st=$?
+		rm -f "$RUN/backup-check.zip"
+		exit $st
+		;;
+	restore-start)
+		keep=""
+		case "$#:${2:-}" in
+			1:) ;;
+			2:keep-identity) keep=-keep-identity ;;
+			*) die "usage: restore-start [keep-identity]" ;;
+		esac
+		job_paths restore
+		mkdir -p "$RUN"
+		job_free restore
+		read_backup "$RUN/restore.zip"
+		started=$(date +%s)
+		printf 'state=running\nstarted=%s\n' "$started" > "$jstatus"
+		: > "$jlog"
+		(
+			restore_job "$RUN/restore.zip" $keep > "$jlog" 2>&1
+			rc=$?
+			rm -f "$RUN/restore.zip"
+			state=ok
+			[ "$rc" -eq 0 ] || state=failed
+			printf 'state=%s\nexit=%s\nstarted=%s\n' "$state" "$rc" "$started" > "$jstatus.tmp"
+			mv "$jstatus.tmp" "$jstatus"
+			# Time for the web page to see that it worked
+			[ "$rc" -eq 0 ] && sleep "$DELAY" && "$REBOOT"
+		) </dev/null >/dev/null 2>&1 &
+		echo "$!" > "$jpid"
+		echo "started=$started"
+		;;
+	backup-copies)
+		[ $# -eq 1 ] || die "backup-copies takes no arguments"
+		for f in "$BACKUP_COPIES"/pre-restore-*.zip; do
+			[ -f "$f" ] || continue
+			name=${f##*/}
+			printf '%s\n' "$name" | grep -qxE 'pre-restore-[0-9]{8}-[0-9]{6}\.zip' || continue
+			printf '%s\t%s\t%s\n' "$name" "$(wc -c < "$f")" "$(date -r "$f" +%s)"
+		done | sort -r
+		exit 0
+		;;
+	backup-copy)
+		[ $# -eq 2 ] || die "usage: backup-copy NAME"
+		printf '%s\n' "$2" | grep -qxE 'pre-restore-[0-9]{8}-[0-9]{6}\.zip' || die "no such copy: $2"
+		[ -f "$BACKUP_COPIES/$2" ] || die "no such copy: $2"
+		exec cat "$BACKUP_COPIES/$2"
 		;;
 	reboot)
 		[ $# -eq 1 ] || die "reboot takes no arguments"

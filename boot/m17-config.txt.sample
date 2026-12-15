@@ -10,6 +10,10 @@
 #
 # It works for the first boot and for recovery: if the WiFi details change,
 # put the card in a PC, drop a new m17-config.txt here, and boot again.
+#
+# To set a new card up like an old one, put a backup from the admin pages'
+# Backup page (m17-backup-....zip) here instead, or as well: it's restored
+# first, then this file is applied.
 
 # === WIFI ===
 # Networks are numbered 1-10; when more than one is in range, the highest
