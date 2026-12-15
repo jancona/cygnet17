@@ -67,6 +67,8 @@ doas -u www-data php84 /opt/m17/rpi-dashboard/set_password.php
 
 The full list with comments is in [`boot/m17-config.txt.sample`](boot/m17-config.txt.sample).
 
+**Restoring a backup.** A settings backup downloaded from the admin pages' Backup page (`m17-backup-….zip`) can go on the boot partition too. At the next boot it's restored, before `m17-config.txt` is applied, and then **deleted**, since it holds passwords and keys. One that can't be restored is renamed `….zip.failed`, and `m17os-slot-info` and the Events log say why. With several, the newest is restored.
+
 The setup wizard ([m17-web](https://github.com/jancona/m17-web)) applies the same keys, through `m17os-config --apply` (settings on stdin, a `warning:`/`reboot:`/`network:`/`gateway:` result on stdout). It runs as its own user and reaches root only through `/usr/local/libexec/m17os/admin-helper`, which accepts a fixed set of commands. `reflector=none` means no reflector (RF only).
 
 The gateway settings go into `/etc/m17-gateway.ini`, the file the dashboard's Gateway page edits; everything else there can be changed on that page.

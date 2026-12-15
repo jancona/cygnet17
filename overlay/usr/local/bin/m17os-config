@@ -7,6 +7,13 @@
 #   1. /boot/firmware/m17-config.txt  - new settings from the user
 #   2. /data/m17os/user.conf          - settings saved on an earlier boot
 #
+# Before either, a settings backup on the boot partition
+# (m17-backup*.zip, from the admin pages' Backup page) is restored with
+# m17-web -backup-restore and DELETED (it holds passwords and keys). One
+# that can't be restored is renamed .failed. With several, the newest is
+# restored. m17-config.txt is applied after it, so it can change what the
+# backup set (a new WiFi network, another hostname).
+#
 # When m17-config.txt is present its settings are applied, the system
 # settings are saved to /data/m17os/user.conf so a new slot gets them after
 # an upgrade, and m17-config.txt is DELETED: it may contain passwords.
@@ -29,7 +36,7 @@
 #   and exits 0, or 1 if it couldn't run at all.
 
 FW_DIR="${M17OS_FW_DIR:-/boot/firmware}"
-CONFIG_FILE="$FW_DIR/m17-config.txt"
+CONFIG_FILE="${M17OS_CONFIG_FILE:-$FW_DIR/m17-config.txt}"
 SAVED_DIR="${M17OS_SAVED_DIR:-/data/m17os}"
 SAVED_CONF="$SAVED_DIR/user.conf"
 LIB_DIR="${M17OS_LIB:-/usr/local/lib/m17os}"
@@ -236,6 +243,77 @@ ensure_mqtt() {
 	slot_event "config: turned on MQTT status in the gateway's settings"
 }
 ensure_mqtt
+
+# ── Phase 0: a settings backup on the boot partition ──────────────────
+
+# backup_failed FILE REASON - keep FILE as .failed and say why
+backup_failed() {
+	mv -f "$1" "$1.failed" 2>/dev/null
+	warn "backup ${1##*/} not restored: $2 (renamed ${1##*/}.failed)"
+}
+
+# restore_boot_backup - restore the newest backup on the boot partition.
+# Exits 3 (reboot) if the HAT's config.txt lines changed.
+restore_boot_backup() {
+	list=$(mktemp) || return 0
+	for f in "$FW_DIR"/m17-backup*.zip; do
+		[ -f "$f" ] || continue
+		out=$("$M17_WEB" -backup-check "$f" 2>&1)
+		if [ $? -ne 0 ]; then
+			reason=$(printf '%s\n' "$out" | sed -n 's/^error: //p' | head -n 1)
+			[ -n "$reason" ] || reason="not a backup"
+			backup_failed "$f" "$reason"
+			continue
+		fi
+		printf '%s\t%s\n' "$(printf '%s\n' "$out" | sed -n 's/^created=//p')" "$f" >> "$list"
+	done
+	best=$(sort -r "$list" | head -n 1 | cut -f 2-)
+	others=$(sort -r "$list" | tail -n +2 | cut -f 2-)
+	rm -f "$list"
+	[ -n "$best" ] || return 0
+	printf '%s\n' "$others" | while IFS= read -r f; do
+		[ -n "$f" ] && warn "backup ${f##*/} left on the boot partition: only the newest, ${best##*/}, was restored"
+	done
+
+	log "Restoring settings from ${best##*/}"
+	out=$("$M17_WEB" -backup-restore "$best" 2>&1)
+	if [ $? -ne 0 ]; then
+		printf '%s\n' "$out" >> "$LOG_FILE"
+		reason=$(printf '%s\n' "$out" | sed -n 's/^error: //p' | head -n 1)
+		backup_failed "$best" "${reason:-the restore failed}"
+		return 0
+	fi
+	printf '%s\n' "$out" | grep -v '^warning: ' >> "$LOG_FILE"
+	printf '%s\n' "$out" | sed -n 's/^warning: //p' | while IFS= read -r w; do warn "backup: $w"; done
+	rm -f "$best"
+	sync
+	host=$(printf '%s\n' "$out" | sed -n 's/^hostname=//p')
+	created=$(printf '%s\n' "$out" | sed -n 's/^created=//p')
+	slot_event "config: settings restored from ${best##*/} (${host:-a hotspot}, made $created)"
+
+	# The restored password hash goes into /etc/shadow, and the restored
+	# hostname, time zone and SSH setting are applied, before
+	# m17-config.txt (which starts from the current values) is
+	rm -f "$PW_MARKER"
+	M17OS_NO_BACKUP=1 M17OS_CONFIG_FILE=/nonexistent "${M17OS_SELF:-$0}"
+
+	type=$(ini_get "$GATEWAY_INI" Modem Type 2>/dev/null | tr '[:upper:]' '[:lower:]')
+	case "$type" in cc1200*) type=cc1200 ;; sx1255|mmdvm) ;; *) type="" ;; esac
+	if [ -n "$type" ]; then
+		M17OS_GATEWAY_INI="$GATEWAY_INI" /usr/local/bin/m17os-hat set "$type" >> "$LOG_FILE" 2>&1
+		case $? in
+			0) ;;
+			3)
+				log "Reboot needed for the restored HAT's config.txt lines"
+				exit 3
+				;;
+			*) warn "could not set the HAT type '$type' from the backup" ;;
+		esac
+	fi
+}
+if ! $APPLY && [ -z "${M17OS_NO_BACKUP:-}" ]; then
+	restore_boot_backup
+fi
 
 # ── Phase 1: source selection ─────────────────────────────────────────
 if $APPLY; then

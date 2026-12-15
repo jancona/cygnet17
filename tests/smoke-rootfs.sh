@@ -274,6 +274,41 @@ echo "m17:changed-again" | chpasswd
 sh /usr/local/bin/m17os-config > /tmp/config4.log 2>&1
 check "changed hash saved" "$(sed -n 's/^m17:\([^:]*\):.*/\1/p' /etc/shadow)" "$(sed -n 's/^user_password_hash=//p' /data/m17os/user.conf)"
 
+section "m17os-config: a settings backup on the boot partition"
+# A newer m17-web than the released one, to test it before release
+# (M17_WEB_BIN=path tests/run-smoke.sh)
+[ -n "${M17_WEB_BIN:-}" ] && install -m 0755 "$M17_WEB_BIN" /usr/bin/m17-web
+if /usr/bin/m17-web -backup-create > /tmp/backup1.zip 2>/tmp/backup1.err; then
+	saved_hash=$(sed -n 's/^user_password_hash=//p' /data/m17os/user.conf)
+	host1=$(cat /etc/hostname)
+	call1=$(ini_get /etc/m17-gateway.ini General Callsign)
+	printf 'callsign=W1AW\nhostname=other-name\nuser_password=other-pass-1\n' > /boot/firmware/m17-config.txt
+	sh /usr/local/bin/m17os-config > /tmp/bk0.log 2>&1
+	check "changed before the restore" "W1AW other-name" "$(ini_get /etc/m17-gateway.ini General Callsign) $(cat /etc/hostname)"
+	# A browser's name for a second download of the same file
+	cp /tmp/backup1.zip "/boot/firmware/m17-backup-test (1).zip"
+	echo junk > /boot/firmware/m17-backup-bad.zip
+	printf 'timezone=Europe/London\n' > /boot/firmware/m17-config.txt
+	sh /usr/local/bin/m17os-config > /tmp/bk1.log 2>&1
+	check "restore exit" 0 "$?"
+	check "callsign restored" "$call1" "$(ini_get /etc/m17-gateway.ini General Callsign)"
+	check "hostname restored" "$host1" "$(cat /etc/hostname)"
+	check "password restored" "$saved_hash" "$(sed -n 's/^m17:\([^:]*\):.*/\1/p' /etc/shadow)"
+	check "m17-config.txt applied after the backup" Europe/London "$(cat /etc/timezone)"
+	check "saved hostname" "$host1" "$(sed -n 's/^hostname=//p' /data/m17os/user.conf)"
+	check "saved password" "$saved_hash" "$(sed -n 's/^user_password_hash=//p' /data/m17os/user.conf)"
+	check "gateway ini owner" "m17-gateway:m17-gateway-control" "$(stat -c %U:%G /etc/m17-gateway/m17-gateway.ini)"
+	[ -e "/boot/firmware/m17-backup-test (1).zip" ] && fail "restored backup not deleted: $(cat /tmp/bk1.log)" || ok
+	[ -e /boot/firmware/m17-backup-bad.zip.failed ] && ok || fail "bad backup not renamed .failed"
+	grep -q 'config: settings restored from m17-backup-test (1).zip' /data/log/m17os-events.log && ok || \
+		fail "restore not in the event log: $(tail -3 /data/log/m17os-events.log)"
+	grep -q 'config: backup m17-backup-bad.zip not restored' /data/log/m17os-events.log && ok || fail "bad backup not reported"
+	ls /data/m17os/backups/pre-restore-*.zip >/dev/null 2>&1 && ok || fail "no pre-restore copy"
+	rm -f /boot/firmware/m17-backup-bad.zip.failed
+else
+	echo "skipped: this m17-web can't make backups ($(head -n 1 /tmp/backup1.err)); set M17_WEB_BIN to test a newer one"
+fi
+
 section "Boot with an empty /var/log (it is a tmpfs on the Pi)"
 grep -q ' /var/log/nginx$' /etc/m17os/var-log-dirs && ok || fail "var-log-dirs has no /var/log/nginx"
 [ -L /etc/runlevels/boot/m17os-varlog ] && ok || fail "m17os-varlog not in boot runlevel"
