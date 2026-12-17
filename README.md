@@ -1,77 +1,36 @@
 # Cygnet
 
-Cygnet is a ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot: a Raspberry Pi with a CC1200, SX1255 or MMDVM radio HAT running [m17-gateway](https://github.com/jancona/m17) and the [M17 web dashboard](https://github.com/M17-Project/rpi-dashboard).
+Cygnet is a ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot or repeater: a Raspberry Pi with a CC1200, SX1255 or MMDVM radio HAT or board, running [m17-gateway](https://github.com/jancona/m17) and [m17-web](https://github.com/jancona/m17-web) (setup wizard, dashboard and admin pages).
 
-Download the image, write it to a card, boot, and set your callsign. No Raspberry Pi OS install and no installer script. OS updates are installed to a second root partition and roll back automatically if the new version doesn't come up healthy.
+Download the image, write it to a card, boot, and set it up from your phone. No Raspberry Pi OS install and no installer script. OS updates are installed to a second root partition and roll back automatically if the new version doesn't come up healthy.
 
-> **Status: early development.** Runs on a Raspberry Pi Zero W and a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. Tested on the Zero 2 W: first boot, configuration from `m17-config.txt`, the setup wizard over the setup access point from a phone and over the LAN, upgrades in both directions, signature checks, automatic rollback and automatic updates. Other Pi models are untested. The [installer script](https://github.com/M17-Project/m17-hotspot-installer) for Raspberry Pi OS remains the supported way to build a hotspot, and stays that way: this image is an alternative for people who want an appliance.
+**User documentation is at [cygnet17.org](https://cygnet17.org):** the [quick start](https://cygnet17.org/quick-start.html), [troubleshooting](https://cygnet17.org/troubleshooting.html), [known issues](https://cygnet17.org/known-issues.html), [updates and rollback](https://cygnet17.org/updates.html) and the [boot configuration](https://cygnet17.org/boot-config.html) settings. Its source is the Markdown in [`docs/`](docs/), so it also reads here. This README covers how the image works and how to build it.
+
+> **Status:** runs on a Raspberry Pi Zero W and a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. The Pi 4 and Pi 5 are untested. The [installer script](https://github.com/M17-Project/m17-hotspot-installer) for Raspberry Pi OS remains the supported way to build a hotspot, and stays that way: this image is an alternative for people who want an appliance.
 
 ## What's in it
 
 | | |
 |---|---|
 | **Base** | Alpine Linux userland with the Raspberry Pi OS kernel and firmware, from [RasPINE](https://github.com/MW0MWZ/RasPINE) |
-| **Hardware** | Raspberry Pi Zero W, Zero 2 W, 3, 4, 5 |
-| **M17** | m17-gateway, rpi-dashboard (nginx + PHP-FPM), the [m17-web](https://github.com/jancona/m17-web) setup wizard, HAT firmware (CC1200, MMDVM_HS, MMDVM) and the SX1255 I2S codec overlay, from the [m17-apk](https://github.com/jancona/m17-apk) package repository; stm32flash |
+| **Hardware** | Raspberry Pi Zero W, Zero 2 W, 3, 4, 5 (one 32-bit armhf image for all) |
+| **M17** | m17-gateway; m17-web behind nginx; Mosquitto, for the gateway's status over MQTT; HAT firmware (CC1200, MMDVM_HS, MMDVM) and the SX1255 I2S codec overlay, from the [m17-apk](https://github.com/jancona/m17-apk) package repository; stm32flash |
 | **Updates** | A/B root partitions with boot watchdog, health check and automatic rollback, based on [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS) |
-| **Footprint** | Logs in RAM to spare the SD card, except the dashboard's activity log (one line per event), which is kept on `/data` so recent activity survives reboots; settings on a separate `/data` partition |
+| **Footprint** | Logs in RAM to spare the SD card, except the gateway's activity log (one line per event) and the update events log, which are kept on `/data` so they survive reboots; settings on a separate `/data` partition |
 
-## Getting started
+## Logins
 
-1. Download `cygnet17-<version>.img.xz` from [Releases](../../releases/latest).
-2. Write it to an SD card (4 GB or larger) with Raspberry Pi Imager ("Use custom") or balenaEtcher. Both take the `.img.xz` as is.
-3. **Optional:** to set it up without a phone, open the `BOOT` partition before ejecting the card, copy `m17-config.txt.sample` to `m17-config.txt` and fill in your WiFi, callsign and HAT. See [Boot configuration](#boot-configuration).
-4. Put the card in the Pi and power it on. The first boot expands the data partition and reboots once (twice for an SX1255 HAT), so give it two or three minutes.
-5. Set it up with the wizard:
-   - **No network yet** (WiFi only, no `m17-config.txt`): join the hotspot's own WiFi network, **Cygnet-Setup-XXXX**, with a phone. The wizard opens by itself. See below.
-   - **Ethernet, or WiFi from `m17-config.txt`:** open **http://m17-hotspot.local/setup/** (or the Pi's IP address).
-6. When the wizard finishes, the dashboard is at **http://m17-hotspot.local/**. Its **Setup** link in the sidebar brings you back to the wizard to change settings.
-
-### The setup access point
-
-If the hotspot has no network 90 seconds after it starts (no Ethernet, and no WiFi it can join), it starts its own open WiFi network, **Cygnet-Setup-XXXX** (the last four characters of its WiFi MAC address). Join it with a phone or laptop: the setup wizard opens by itself (or open any web address). The wizard sets the admin password, WiFi, callsign, radio HAT (it detects CC1200 and MMDVM boards, and offers to flash newer firmware), frequency, reflector, updates and SSH access. When it applies new WiFi details, the hotspot leaves Cygnet-Setup and joins that network; if it can't within a minute, Cygnet-Setup comes back so you can try again.
-
-With Ethernet, open **http://m17-hotspot.local/setup/** instead. The wizard is also how to change those settings later.
-
-The same access point starts if a working network is lost for 5 minutes. While it's up and nobody is connected to it, the hotspot retries its saved WiFi every 10 minutes, so after a power cut it finds the router again by itself even if the Pi started first. `doas m17os-setup-ap start|stop|status` controls it by hand.
-
-### Logging in
-
-The user is `m17` with password `m17hotspot`. **Change it** with `user_password` in `m17-config.txt` or with `passwd`. SSH accepts keys only (add one with `ssh_key`), unless `enable_ssh_password=true` is set. `root` is locked; use `doas` (or `sudo`, which maps to it).
-
-The wizard's admin password is also the password for the dashboard's Gateway and Settings pages. You can set it with `dashboard_password` in `m17-config.txt` too, or over SSH:
-
-```bash
-doas -u www-data php84 /opt/m17/rpi-dashboard/set_password.php
-```
+The user is `m17` with password `m17hotspot`; the wizard's SSH step, `user_password` in `m17-config.txt` or `passwd` changes it. SSH accepts keys only (add one with `ssh_key`), unless `enable_ssh_password=true` is set. `root` is locked; use `doas` (or `sudo`, which maps to it). The admin pages' password is m17-web's own (`/var/lib/m17-web/admin-password`), set in the wizard, on the Security page or with `dashboard_password`.
 
 ## Boot configuration
 
-`m17-config.txt` on the boot partition is read at the next boot and then **deleted**, because it may contain passwords. It works for the first boot and for recovery: if your WiFi changes, put the card in a PC, drop in a new `m17-config.txt`, and boot again.
+`m17-config.txt` on the boot partition is read at the next boot by `m17os-config` and then deleted. Its keys are listed in [`boot/m17-config.txt.sample`](boot/m17-config.txt.sample) and on the [Boot configuration](docs/boot-config.md) page. A settings backup (`m17-backup-….zip`) on the boot partition is restored first, then deleted; one that can't be restored is renamed `….zip.failed`. Problems go to `/data/m17os/config.log` and the events log (`m17os-slot-info`).
 
-| Key | Meaning |
-|---|---|
-| `wifi_ssid`, `wifi_password`, `wifi_ssid_2` … `_10` | WiFi networks; the highest number wins when several are in range |
-| `wifi_country` | Two-letter country code (default `US`) |
-| `user_password`, `ssh_key`, `enable_ssh_password` | Login for the `m17` user |
-| `hostname`, `timezone` | e.g. `m17-hotspot`, `America/New_York` |
-| `callsign` | Your callsign, e.g. `N0CALL` or `N0CALL H` |
-| `hat` | `cc1200`, `sx1255` or `mmdvm`; also sets the usual serial speed (460800 for CC1200, 115200 for MMDVM) |
-| `modem_speed` | Serial speed to the HAT, if your board differs from the default for its type |
-| `frequency`, `rx_frequency`, `tx_frequency` | MHz (`439.5`) or Hz; `frequency` sets both |
-| `duplex`, `power` | `true`/`false`; transmit power in dBm (CC1200 HAT) |
-| `rf_level` | Transmit power in percent, 0-100 (MMDVM_HS hotspot boards) |
-| `reflector`, `module` | e.g. `M17-M17`, `C` |
-| `dashboard_password` | Password for the dashboard's admin pages (8+ characters) |
-| `auto_update`, `update_hour` | `auto` (default), `notify` or `off`; the local hour (0-23, default 3) in which updates run |
+The setup wizard ([m17-web](https://github.com/jancona/m17-web)) applies the same keys, through `m17os-config --apply` (settings on stdin, a `warning:`/`reboot:`/`network:`/`gateway:` result on stdout). It runs as its own user and reaches root only through `/usr/local/libexec/m17os/admin-helper`, which accepts a fixed set of commands. `reflector=none` means no reflector (RF only). The gateway settings go into `/etc/m17-gateway.ini`, which the admin pages' Expert page edits.
 
-The full list with comments is in [`boot/m17-config.txt.sample`](boot/m17-config.txt.sample).
+### The setup access point
 
-**Restoring a backup.** A settings backup downloaded from the admin pages' Backup page (`m17-backup-….zip`) can go on the boot partition too. At the next boot it's restored, before `m17-config.txt` is applied, and then **deleted**, since it holds passwords and keys. One that can't be restored is renamed `….zip.failed`, and `m17os-slot-info` and the Events log say why. With several, the newest is restored.
-
-The setup wizard ([m17-web](https://github.com/jancona/m17-web)) applies the same keys, through `m17os-config --apply` (settings on stdin, a `warning:`/`reboot:`/`network:`/`gateway:` result on stdout). It runs as its own user and reaches root only through `/usr/local/libexec/m17os/admin-helper`, which accepts a fixed set of commands. `reflector=none` means no reflector (RF only).
-
-The gateway settings go into `/etc/m17-gateway.ini`, the file the dashboard's Gateway page edits; everything else there can be changed on that page.
+`m17os-netwatch` starts an open access point, **Cygnet-Setup-XXXX** (the last four characters of the WiFi MAC address), at 192.168.4.1, with hostapd and dnsmasq answering every name with the hotspot so phones open the wizard: 90 seconds after boot with no network, or after 5 minutes without a working one. While it's up and nobody is connected, it retries the saved WiFi every 10 minutes. After the wizard applies new WiFi details, it leaves the access point and comes back if it can't join within a minute. `doas m17os-setup-ap start|stop|status` controls it by hand.
 
 ## Updates
 
@@ -87,7 +46,7 @@ How it works:
 - The card has two root partitions. An update is written to the one that isn't running, and its kernel and device trees go to that slot's own directory on the boot partition (`slotA/`, `slotB/`). Switching slots means changing one line, `os_prefix=` in `config.txt`, so the running system is never modified.
 - After switching, the new slot is **pending**. On each boot the watchdog counts an attempt. Then the health check waits for the network (if one is configured), m17-gateway (if a callsign is set) and the dashboard. Hooks live in `/etc/m17os/health.d/`. If they pass, the slot is marked good. If they don't, the Pi reboots, and after three failed attempts it switches back to the previous slot.
 - Upgrades, pending boots, health check results and rollbacks are recorded in `/data/log/m17os-events.log`, which survives the reboots they cause.
-- `/data` holds everything that must survive an update: WiFi, SSH keys, the gateway configuration, the dashboard's settings and host files, home directories, and the `m17` password.
+- `/data` holds everything that must survive an update: WiFi, SSH keys, the gateway configuration and host files, m17-web's settings and history, home directories, and the `m17` password.
 - If a slot won't boot at all, put the card in a PC and change `os_prefix=slotA/` to `os_prefix=slotB/` (or the reverse) at the end of `config.txt`.
 
 ### Automatic updates
@@ -95,7 +54,7 @@ How it works:
 Every night in the update hour (03:00 local time unless `update_hour` says otherwise, plus a random delay of up to 45 minutes), `m17os-autoupdate` checks for updates:
 
 1. **A new OS release:** installed to the other slot, and the hotspot reboots into it. The health check and rollback described above guard it. A release this hotspot rolled back from (listed in `/data/var/lib/m17os/rolled-back`) is skipped, so a broken release isn't installed and rolled back again every night; the next release is installed as usual. `doas m17os-upgrade --install`, or Install on the admin pages, still installs it deliberately.
-2. **Otherwise, new M17 packages** (m17-gateway, the dashboard, firmware) from the m17-apk repository: upgraded in place (with `apk upgrade <packages>`, which touches their dependencies only when a new version needs it), and the gateway or PHP restarted if they changed. Other Alpine packages and the kernel come only with OS releases, which are rebuilt at least monthly: a kernel upgraded with apk wouldn't match the slot's boot files.
+2. **Otherwise, new M17 packages** (m17-gateway, m17-web, firmware) from the m17-apk repository: upgraded in place (with `apk upgrade <packages>`, which touches their dependencies only when a new version needs it), and the gateway or m17-web restarted if they changed. Other Alpine packages and the kernel come only with OS releases, which are rebuilt at least monthly: a kernel upgraded with apk wouldn't match the slot's boot files.
 
 Nothing is installed during a transmission: it waits up to 30 minutes for the gateway to be idle, and otherwise tries the next night. With `auto_update=notify` it only records what is available; with `off` it does nothing. Results go to the event log that `m17os-slot-info` shows.
 
@@ -143,6 +102,16 @@ On a Mac, run the same thing in a privileged `debian:trixie` container (Docker o
 | `boot/` | `config.txt`, `slot.conf` and the `m17-config.txt` sample for the boot partition |
 | `tests/` | `unit.sh` (libraries and tools), `run-smoke.sh` (sets up the rootfs in a container and checks the result) |
 
+### The website
+
+[cygnet17.org](https://cygnet17.org) is GitHub Pages, built by its own Jekyll from [`docs/`](docs/) on `main` (Settings → Pages: deploy from a branch, `main`, `/docs`; the custom domain is in [`docs/CNAME`](docs/CNAME)). Each page is plain Markdown that reads on GitHub too: link between pages by their `.md` names, which become `.html` on the site. The layout and stylesheet are in `docs/_layouts/` and `docs/assets/`. A change under `docs/` alone doesn't build an image or count as a change for the nightly release.
+
+To preview it locally:
+
+```bash
+docker run --rm -p 4000:4000 -v "$PWD/docs":/srv/jekyll jekyll/jekyll:pages jekyll serve
+```
+
 ### Signing releases
 
 `m17os-upgrade` verifies a release's checksum. If `/etc/m17os/release.pub` exists, it also requires a valid [minisign](https://jedisct1.github.io/minisign/) signature on `manifest.txt`, which lists the rootfs checksum. To turn signing on:
@@ -169,6 +138,6 @@ The A/B update system, boot configuration file and `/data` layout come from Pi-S
 ## Credits and license
 
 - [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS) and [RasPINE](https://github.com/MW0MWZ/RasPINE) by Andy Taylor, MW0MWZ, for the A/B update system, the boot configuration processor, the build approach and the Alpine + Raspberry Pi kernel base.
-- [m17-gateway](https://github.com/jancona/m17), [rpi-dashboard](https://github.com/M17-Project/rpi-dashboard) and the [hotspot installer](https://github.com/M17-Project/m17-hotspot-installer) from the M17 Project.
+- The M17 Project's [hotspot installer](https://github.com/M17-Project/m17-hotspot-installer) and [rpi-dashboard](https://github.com/M17-Project/rpi-dashboard), which the image started from.
 
 GPL-2.0, like Pi-Star OS, from which parts of this repository are derived. See [LICENSE](LICENSE).
