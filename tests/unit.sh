@@ -868,7 +868,11 @@ rb_slots() { # rb_slots ACTIVE PREVIOUS PENDING A_VERSION B_VERSION
 cat > "$RB/bin/wget" <<EOF
 #!/bin/sh
 while [ \$# -gt 1 ]; do [ "\$1" = -O ] && out="\$2"; shift; done
-case "\$1" in */manifest.txt) cp "$RB/manifest" "\$out" ;; *) exit 1 ;; esac
+case "\$1" in
+	*/manifest.txt) cp "$RB/manifest" "\$out" ;;
+	*/rootfs.tar.xz) [ -f "$RB/rootfs" ] && cp "$RB/rootfs" "\$out" ;;
+	*) exit 1 ;;
+esac
 EOF
 cat > "$RB/bin/apk" <<'EOF'
 #!/bin/sh
@@ -910,6 +914,24 @@ if [ "$(id -u)" -eq 0 ]; then
 	grep -q '^Skipped\|^Rolled back' "$RB/out" && fail "newer release flagged: $(cat "$RB/out")" || ok
 	check "--auto with no action" 2 "$(up --auto)"
 	check "two actions" 2 "$(up --check --install)"
+
+	# An install that stops once the inactive slot is being overwritten
+	# (here formatting fails) leaves no previous slot to roll back to
+	echo "not a rootfs" > "$RB/rootfs"
+	printf 'VERSION=2026.12.02.1\nROOTFS_FILENAME=rootfs.tar.xz\nROOTFS_SHA256=%s\n' \
+		"$(sha256sum "$RB/rootfs" | cut -d' ' -f1)" > "$RB/manifest"
+	printf '#!/bin/sh\nexit 1\n' > "$RB/bin/mkfs.ext4"
+	chmod +x "$RB/bin/mkfs.ext4"
+	rb_slots A B false 2026.11.27.2 2026.12.01.1
+	[ "$(up --install)" -ne 0 ] && ok || fail "install with a failing format succeeded"
+	grep -q '^Formatting ' "$RB/out" && ok || fail "install stopped before formatting: $(cat "$RB/out")"
+	check "interrupted install: slot.conf" \
+		"ACTIVE_SLOT=A PREVIOUS_SLOT= PENDING=false BOOT_TRIES=0 SLOT_A_VERSION=\"2026.11.27.2\" SLOT_B_VERSION=\"\" " \
+		"$(tr '\n' ' ' < "$RB/fw/slot.conf")"
+	rb_env sh "$BIN/m17os-rollback" > "$RB/out" 2>&1 && fail "rollback to a half-written slot" || ok
+	grep -q 'no previous slot' "$RB/out" && ok || fail "rollback: $(cat "$RB/out")"
+	check "interrupted install: still on A" "os_prefix=slotA/" "$(grep '^os_prefix=' "$RB/fw/config.txt")"
+	rm -f "$RB/rootfs" "$RB/bin/mkfs.ext4" "$RB/tmp/rootfs.tar.xz"
 
 	# ── move-ids: the one-time move to the fixed account IDs ──
 	MV="$T/move"

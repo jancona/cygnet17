@@ -159,8 +159,9 @@ EOF
 # slot_event MESSAGE - record MESSAGE in syslog and in a log on /data.
 # /var/log is a tmpfs, and the events that matter most (a failed health
 # check, a rollback) end in a reboot, so they are kept where they survive.
-# The log is kept to its last 200 lines, and is readable by everyone so
-# m17os-slot-info can show it without doas.
+# Each event is synced: one written just before a power cut would otherwise
+# be lost, or left as NUL bytes. The log is kept to its last 200 lines, and
+# is readable by everyone so m17os-slot-info can show it without doas.
 SLOT_EVENT_LOG="${M17OS_EVENT_LOG:-/data/log/m17os-events.log}"
 slot_event() {
 	logger -t m17os -p daemon.notice "$*" 2>/dev/null || true
@@ -170,6 +171,7 @@ slot_event() {
 	if [ "$(wc -l < "$SLOT_EVENT_LOG")" -gt 250 ]; then
 		tail -n 200 "$SLOT_EVENT_LOG" > "$SLOT_EVENT_LOG.tmp" && mv "$SLOT_EVENT_LOG.tmp" "$SLOT_EVENT_LOG"
 	fi
+	sync
 }
 
 # read_slot_conf - load slot.conf into ACTIVE_SLOT, PREVIOUS_SLOT, PENDING,
