@@ -14,10 +14,6 @@ On the **Firmware** admin page, Repeater-Builder V3, V4 and MTR2K-446 boards loo
 
 **Workaround:** pick the file by hand. For the Repeater-Builder V4 it's `mmdvm/Repeater-Builder_v4.bin`. Repeater boards in general have had less testing than the hotspot HATs.
 
-## The CC1200 HAT's power setting is untested on the air
-
-The wizard and the **Radio** admin page set the CC1200 HAT's transmit power in dBm, but we haven't yet measured that the HAT transmits at the power you choose.
-
 ## The old firmware isn't saved before a flash
 
 Installing new firmware on a HAT from the **Firmware** admin page or the wizard replaces what it ran, without keeping a copy. A wrong file can't damage the board (its bootloader can't be overwritten), so you can always flash again. But if a new version doesn't work for you, there's no way back to exactly the firmware the HAT came with unless that version is also in Cygnet's firmware packages.

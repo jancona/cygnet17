@@ -22,7 +22,7 @@ Then follow the [quick start](quick-start.md).
 - **A good power supply** for the Pi.
 - **An amateur radio license**, and your callsign.
 
-Tested so far: the MMDVM_HS Dual Hat, CC1200 and SX1255 HATs on a Zero W and a Zero 2 W, and the Repeater-Builder V4 on a Pi 3B+. The Pi 4 and Pi 5 haven't been tested yet. If you try one, please [tell us how it went](https://github.com/jancona/cygnet17/issues).
+**Cygnet is in beta.** Tested so far: the MMDVM_HS Dual Hat, CC1200 and SX1255 HATs on a Zero W and a Zero 2 W, and the Repeater-Builder V4 on a Pi 3B+. The Pi 4 and Pi 5 haven't been tested yet. If you try one, please [tell us how it went](https://github.com/jancona/cygnet17/issues).
 
 ## Documentation
 
@@ -42,6 +42,6 @@ Cygnet is free software. It's Alpine Linux with the Raspberry Pi OS kernel from 
 - [m17-web](https://github.com/jancona/m17-web), the setup wizard, dashboard and admin pages;
 - the [m17-apk](https://github.com/jancona/m17-apk) packages they come in, with the HATs' firmware.
 
-The image itself is built in [jancona/cygnet17](https://github.com/jancona/cygnet17), where you can also [report a problem](https://github.com/jancona/cygnet17/issues). Want more than M17 (DMR, D-Star, YSF and so on)? [Pi-Star](https://www.pistar.uk/) is the place for that.
+The image itself is built in [jancona/cygnet17](https://github.com/jancona/cygnet17), where you can also [report a problem](https://github.com/jancona/cygnet17/issues). Want more than M17 (DMR, D-Star, YSF and so on)? [WPSD](https://wpsd.radio/) is the place for that.
 
 Why "Cygnet"? M17 is also Messier 17, the Swan Nebula, and a cygnet is a young swan.
