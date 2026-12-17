@@ -1,6 +1,6 @@
 #!/bin/sh
 # clock - keep a rough time across reboots on a Pi without a clock battery
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
 #   clock restore   set the clock from the saved time (or, on a new card,
 #                   the time this system was built), if that is later

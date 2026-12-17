@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-slot-info - show the A/B slot status
-# Part of m17-hotspot-os. Based on pistar-slot-info from Pi-Star OS (MW0MWZ),
+# Part of Cygnet. Based on pistar-slot-info from Pi-Star OS (MW0MWZ),
 # GPL-2.0.
 #
 # Usage: m17os-slot-info [--json]
@@ -32,7 +32,7 @@ else
 	status="OK"
 fi
 
-echo "m17-hotspot-os slot information"
+echo "Cygnet slot information"
 echo "Running:      ${RUNNING:-unknown}"
 echo "Boot slot:    ${BOOT_SLOT:-none} (os_prefix in config.txt)"
 echo "Active slot:  ${ACTIVE_SLOT:-?}"

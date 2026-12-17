@@ -1,8 +1,8 @@
 #!/bin/sh
 # m17os-setup-ap - control the setup access point by hand
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
-#   m17os-setup-ap start    start "M17-Setup-XXXX" now (this ends WiFi
+#   m17os-setup-ap start    start "Cygnet-Setup-XXXX" now (this ends WiFi
 #                           client connections, SSH over WiFi included)
 #   m17os-setup-ap stop     leave it and join the configured WiFi
 #   m17os-setup-ap status   client or ap, and the access point's name

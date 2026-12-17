@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-hat - set up the system for a radio HAT type
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
 # Usage: m17os-hat show
 #        m17os-hat set cc1200|sx1255|mmdvm

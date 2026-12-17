@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-autoupdate - unattended OS and M17 software updates
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
 # Usage: m17os-autoupdate            run by cron every hour; acts once a day
 #                                    in the update hour

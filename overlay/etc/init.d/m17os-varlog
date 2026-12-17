@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-varlog - recreate /var/log's directories on the tmpfs
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
 # /var/log is a tmpfs (to spare the SD card), so it starts empty at every
 # boot. Packages such as nginx and mosquitto won't start without their log

@@ -1,7 +1,7 @@
-# m17-hotspot-os /boot/firmware/config.txt
+# Cygnet /boot/firmware/config.txt
 # Based on RasPINE's aarch64 config.txt. See https://rptl.io/configtxt
 #
-# The blocks at the end are managed by m17-hotspot-os tools:
+# The blocks at the end are managed by Cygnet tools:
 #   "radio HAT"  - m17os-hat (overlays the HAT needs, e.g. I2S for the SX1255)
 #   "boot slot"  - m17os-upgrade / m17os-rollback (os_prefix)
 

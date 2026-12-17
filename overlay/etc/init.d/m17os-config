@@ -1,9 +1,9 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-config - apply /boot/firmware/m17-config.txt before networking starts
-# Part of m17-hotspot-os. Based on Pi-Star OS (MW0MWZ), GPL-2.0.
+# Part of Cygnet. Based on Pi-Star OS (MW0MWZ), GPL-2.0.
 
-description="m17-hotspot-os boot configuration processor" # used by OpenRC
+description="Cygnet boot configuration processor" # used by OpenRC
 
 depend() {
 	need localmount m17os-bindmounts
@@ -15,7 +15,7 @@ depend() {
 }
 
 start() {
-	ebegin "Applying m17-hotspot-os configuration"
+	ebegin "Applying Cygnet configuration"
 	/usr/local/bin/m17os-config
 	rc=$?
 	if [ "$rc" -eq 3 ]; then

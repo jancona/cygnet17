@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # version.sh - release version comparison
-# Part of m17-hotspot-os. Based on Pi-Star OS (MW0MWZ), GPL-2.0.
+# Part of Cygnet. Based on Pi-Star OS (MW0MWZ), GPL-2.0.
 
 # version_gt A B - true if version A is newer than version B. Versions are
 # dot-separated numbers (YYYY.MM.DD.N) compared field by field. Missing or

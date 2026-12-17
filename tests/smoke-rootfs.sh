@@ -1,5 +1,5 @@
 #!/bin/sh
-# smoke-rootfs.sh - set up the m17-hotspot-os root filesystem inside a
+# smoke-rootfs.sh - set up the Cygnet root filesystem inside a
 # throwaway Alpine container and check that it works as far as a container
 # allows (no boot, kernel or hardware).
 #
@@ -659,7 +659,7 @@ wget -q -O /tmp/setup.css http://127.0.0.1/setup/static/style.css && grep -q 'pr
 # The dashboard is the front page, and rpi-dashboard's addresses lead to it
 loc=$(wget -S -O /dev/null http://127.0.0.1/ 2>&1 | sed -n 's/^ *Location: //p' | head -1 | tr -d '\r')
 check "front page" "/dashboard/" "$loc"
-wget -q -O /tmp/dash.html http://127.0.0.1/dashboard/ && grep -q 'M17 hotspot' /tmp/dash.html && ok || fail "the dashboard didn't come through nginx"
+wget -q -O /tmp/dash.html http://127.0.0.1/dashboard/ && grep -q 'Cygnet' /tmp/dash.html && ok || fail "the dashboard didn't come through nginx"
 loc=$(wget -S -O /dev/null http://127.0.0.1/index.php 2>&1 | sed -n 's/^ *Location: //p' | head -1 | tr -d '\r')
 check "old dashboard address" "/dashboard/" "$loc"
 /etc/m17os/health.d/60-web >/dev/null 2>&1; check "web pages health hook" 0 "$?"
@@ -680,7 +680,7 @@ done
 out=$(sh /usr/local/bin/m17os-setup-ap start)
 [ -f /run/m17os/request-ap ] && ok || fail "m17os-setup-ap start: $out"
 rm -f /run/m17os/request-ap
-sh /usr/local/bin/m17os-setup-ap status | grep -q '^access point: M17-Setup-' && ok || fail "m17os-setup-ap status"
+sh /usr/local/bin/m17os-setup-ap status | grep -q '^access point: Cygnet-Setup-' && ok || fail "m17os-setup-ap status"
 # New WiFi settings while the AP is up: the helper asks netwatch to join
 echo ap > /run/m17os/mode
 printf 'wifi_ssid=APTest\nwifi_password=aptestpass\n' | M17OS_ACTION_DELAY=0 sh /usr/local/libexec/m17os/admin-helper apply >/dev/null

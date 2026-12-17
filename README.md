@@ -1,6 +1,6 @@
-# m17-hotspot-os
+# Cygnet
 
-A ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot: a Raspberry Pi with a CC1200, SX1255 or MMDVM radio HAT running [m17-gateway](https://github.com/jancona/m17) and the [M17 web dashboard](https://github.com/M17-Project/rpi-dashboard).
+Cygnet is a ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot: a Raspberry Pi with a CC1200, SX1255 or MMDVM radio HAT running [m17-gateway](https://github.com/jancona/m17) and the [M17 web dashboard](https://github.com/M17-Project/rpi-dashboard).
 
 Download the image, write it to a card, boot, and set your callsign. No Raspberry Pi OS install and no installer script. OS updates are installed to a second root partition and roll back automatically if the new version doesn't come up healthy.
 
@@ -18,18 +18,18 @@ Download the image, write it to a card, boot, and set your callsign. No Raspberr
 
 ## Getting started
 
-1. Download `m17-hotspot-os-<version>.img.xz` from [Releases](../../releases/latest).
+1. Download `cygnet17-<version>.img.xz` from [Releases](../../releases/latest).
 2. Write it to an SD card (4 GB or larger) with Raspberry Pi Imager ("Use custom") or balenaEtcher. Both take the `.img.xz` as is.
 3. **Optional:** to set it up without a phone, open the `BOOT` partition before ejecting the card, copy `m17-config.txt.sample` to `m17-config.txt` and fill in your WiFi, callsign and HAT. See [Boot configuration](#boot-configuration).
 4. Put the card in the Pi and power it on. The first boot expands the data partition and reboots once (twice for an SX1255 HAT), so give it two or three minutes.
 5. Set it up with the wizard:
-   - **No network yet** (WiFi only, no `m17-config.txt`): join the hotspot's own WiFi network, **M17-Setup-XXXX**, with a phone. The wizard opens by itself. See below.
+   - **No network yet** (WiFi only, no `m17-config.txt`): join the hotspot's own WiFi network, **Cygnet-Setup-XXXX**, with a phone. The wizard opens by itself. See below.
    - **Ethernet, or WiFi from `m17-config.txt`:** open **http://m17-hotspot.local/setup/** (or the Pi's IP address).
 6. When the wizard finishes, the dashboard is at **http://m17-hotspot.local/**. Its **Setup** link in the sidebar brings you back to the wizard to change settings.
 
 ### The setup access point
 
-If the hotspot has no network 90 seconds after it starts (no Ethernet, and no WiFi it can join), it starts its own open WiFi network, **M17-Setup-XXXX** (the last four characters of its WiFi MAC address). Join it with a phone or laptop: the setup wizard opens by itself (or open any web address). The wizard sets the admin password, WiFi, callsign, radio HAT (it detects CC1200 and MMDVM boards, and offers to flash newer firmware), frequency, reflector, updates and SSH access. When it applies new WiFi details, the hotspot leaves M17-Setup and joins that network; if it can't within a minute, M17-Setup comes back so you can try again.
+If the hotspot has no network 90 seconds after it starts (no Ethernet, and no WiFi it can join), it starts its own open WiFi network, **Cygnet-Setup-XXXX** (the last four characters of its WiFi MAC address). Join it with a phone or laptop: the setup wizard opens by itself (or open any web address). The wizard sets the admin password, WiFi, callsign, radio HAT (it detects CC1200 and MMDVM boards, and offers to flash newer firmware), frequency, reflector, updates and SSH access. When it applies new WiFi details, the hotspot leaves Cygnet-Setup and joins that network; if it can't within a minute, Cygnet-Setup comes back so you can try again.
 
 With Ethernet, open **http://m17-hotspot.local/setup/** instead. The wizard is also how to change those settings later.
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-upgrade - download and install an OS update to the inactive A/B slot
-# Part of m17-hotspot-os. Based on pistar-upgrade from Pi-Star OS by Andy
+# Part of Cygnet. Based on pistar-upgrade from Pi-Star OS by Andy
 # Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Exit codes: 0 = success (--check: update available), 1 = --check: up to
@@ -129,7 +129,7 @@ check_update() {
 
 	CURRENT_VER=$(current_version)
 
-	echo "m17-hotspot-os update check"
+	echo "Cygnet update check"
 	echo "Current:    ${CURRENT_VER:-unknown}"
 	echo "Available:  ${VERSION} (${BUILD_DATE:-unknown})"
 	echo "Signed:     $SIGNED"
@@ -214,7 +214,7 @@ install_update() {
 
 	echo "Extracting rootfs to slot $INACTIVE_SLOT..."
 	tar -xJf "$ROOTFS_FILE" -C "$MOUNT_DIR"
-	[ -f "$MOUNT_DIR/etc/m17os-release" ] || die "the rootfs tarball is not an m17-hotspot-os rootfs"
+	[ -f "$MOUNT_DIR/etc/m17os-release" ] || die "the rootfs tarball is not a Cygnet rootfs"
 
 	# Build the new slot's boot directory from the extracted rootfs. The
 	# running slot's directory is never touched.

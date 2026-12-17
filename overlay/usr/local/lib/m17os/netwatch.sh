@@ -1,12 +1,12 @@
 # shellcheck shell=sh
 # netwatch.sh - decides between normal networking and the setup access
 # point, and switches between them
-# Part of m17-hotspot-os. Used by m17os-netwatch (the service) and
+# Part of Cygnet. Used by m17os-netwatch (the service) and
 # m17os-setup-ap (by hand); tests replace the nw_* actions.
 #
 # Modes (in $NW_RUN/mode):
 #   client  normal: wpa_supplicant and dhcpcd, Ethernet if plugged in
-#   ap      the open "M17-Setup-XXXX" access point on wlan0, at
+#   ap      the open "Cygnet-Setup-XXXX" access point on wlan0, at
 #           $NW_AP_ADDR, with DHCP and DNS (every name -> this hotspot)
 #           from dnsmasq, so phones open the setup wizard
 #
@@ -66,10 +66,10 @@ nw_country() {
 	echo "${c:-US}"
 }
 
-# nw_ssid - M17-Setup-XXXX, from the end of wlan0's MAC address
+# nw_ssid - Cygnet-Setup-XXXX, from the end of wlan0's MAC address
 nw_ssid() {
 	mac=$(cat "/sys/class/net/$NW_IFACE/address" 2>/dev/null | tr -d ':' | tr '[:lower:]' '[:upper:]')
-	echo "M17-Setup-$(echo "${mac:-0000}" | tail -c 5)"
+	echo "Cygnet-Setup-$(echo "${mac:-0000}" | tail -c 5)"
 }
 
 # nw_scan - save the networks in range for the wizard (the radio can't

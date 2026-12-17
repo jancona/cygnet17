@@ -1,6 +1,6 @@
 #!/bin/sh
 # setup-rootfs.sh - configure the Alpine root filesystem (runs in the chroot)
-# Part of m17-hotspot-os. Base system setup follows Pi-Star OS by Andy
+# Part of Cygnet. Base system setup follows Pi-Star OS by Andy
 # Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Expects in the environment: ALPINE_VERSION, RASPINE_REPO, M17_APK_REPO,
@@ -89,7 +89,7 @@ for s in modules sysctl hostname bootmisc syslog networking wpa_supplicant dhcpc
 done
 rc-update del hwclock boot 2>/dev/null || true
 rc-update add swclock boot
-# m17-hotspot-os boot services (ordering comes from their depend())
+# Cygnet boot services (ordering comes from their depend())
 for s in m17os-data-resize m17os-varlog m17os-clock m17os-bindmounts m17os-config m17os-boot-watchdog; do
 	rc-update add "$s" boot
 done
@@ -158,7 +158,7 @@ EOF
 # dhcpcd.conf lives in /etc/dhcpcd/ so it persists on /data.
 mkdir -p /etc/dhcpcd
 cat > /etc/dhcpcd/dhcpcd.conf <<'EOF'
-# m17-hotspot-os dhcpcd configuration
+# Cygnet dhcpcd configuration
 hostname
 clientid
 persistent
@@ -242,7 +242,7 @@ ini_set /etc/m17-gateway/m17-gateway.ini MQTT LogLevel INFO
 # restarted if it dies
 cat >> /etc/conf.d/mosquitto <<'EOF'
 
-# m17-hotspot-os
+# Cygnet
 cfgfile="/etc/mosquitto/m17os.conf"
 supervisor="supervise-daemon"
 EOF
@@ -252,7 +252,7 @@ EOF
 # (/dashboard/events) stays open: m17-web turns off buffering for it and
 # sends a keepalive every 25 s, inside the read timeout.
 cat > /etc/nginx/http.d/default.conf <<'SITE'
-# m17-hotspot-os: m17-web
+# Cygnet: m17-web
 server {
 	listen 80 default_server;
 	listen [::]:80 default_server;

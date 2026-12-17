@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-bindmounts - bind mount persistent /data directories over the rootfs
-# Part of m17-hotspot-os. Based on pistar-bindmounts from Pi-Star OS by Andy
+# Part of Cygnet. Based on pistar-bindmounts from Pi-Star OS by Andy
 # Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Every /data/etc/<name>/ and /data/var/lib/<name>/ is bind-mounted over
