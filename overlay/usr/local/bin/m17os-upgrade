@@ -196,6 +196,16 @@ install_update() {
 	}
 	trap cleanup EXIT
 
+	# The inactive slot is overwritten from here on, so it is no longer one
+	# to roll back to: m17os-rollback must not switch to a half-written slot
+	# if this is interrupted (it refuses when there is no previous slot)
+	case "$INACTIVE_SLOT" in
+		A) SLOT_A_VERSION="" ;;
+		B) SLOT_B_VERSION="" ;;
+	esac
+	[ "$PREVIOUS_SLOT" = "$INACTIVE_SLOT" ] && PREVIOUS_SLOT=""
+	write_slot_conf
+
 	echo "Formatting $INACTIVE_DEV..."
 	mkfs.ext4 -q -F -L "rootfs-$(echo "$INACTIVE_SLOT" | tr AB ab)" "$INACTIVE_DEV"
 
