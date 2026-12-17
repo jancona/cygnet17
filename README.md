@@ -99,6 +99,8 @@ Every night in the update hour (03:00 local time unless `update_hour` says other
 
 Nothing is installed during a transmission: it waits up to 30 minutes for the gateway to be idle, and otherwise tries the next night. With `auto_update=notify` it only records what is available; with `off` it does nothing. Results go to the event log that `m17os-slot-info` shows.
 
+OS releases and packages both come through the project's own domain, so the URLs built into every hotspot don't depend on where they're hosted. OS releases come from `https://dl.cygnet17.org/latest` (`UPDATE_URL` in `/etc/m17os/m17os.conf`), which redirects to this repository's latest GitHub release. Packages come from `https://apk.cygnet17.org`, the m17-apk repository's GitHub Pages site. Releases up to 2026.12.17.1 have the GitHub URLs built in. Those still work, and the next OS update replaces them.
+
 ```bash
 doas m17os-autoupdate --status   # policy, update hour, last result
 doas m17os-autoupdate --dry-run  # what would be updated now
