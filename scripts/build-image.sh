@@ -1,6 +1,6 @@
 #!/bin/sh
-# build-image.sh - build an m17-hotspot-os SD card image
-# Part of m17-hotspot-os. The image layout and A/B scheme follow Pi-Star OS
+# build-image.sh - build a Cygnet SD card image
+# Part of Cygnet. The image layout and A/B scheme follow Pi-Star OS
 # by Andy Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Usage: sudo scripts/build-image.sh VERSION OUTPUT_DIR
@@ -174,7 +174,7 @@ M17_PACKAGES=$(for p in m17-gateway m17-gateway-openrc m17-firmware-cc1200 \
 	printf '%s-%s ' "$p" "$(pkg_version "$p")"; done | sed 's/ $//')
 
 cat > "$ROOT/etc/m17os-release" <<EOF
-m17-hotspot-os
+Cygnet
 Version: ${VERSION}
 Build Date: ${BUILD_DATE}
 Alpine Version: ${ALPINE_RELEASE:-$ALPINE_VERSION}

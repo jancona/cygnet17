@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-firmware - write firmware to the radio HAT's microcontroller
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
 # Usage: m17os-firmware list           the firmware files this system has
 #        m17os-firmware check FILE     exit 0 if FILE is one of them

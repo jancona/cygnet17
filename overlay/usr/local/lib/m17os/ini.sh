@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # ini.sh - read and change keys in INI files such as /etc/m17-gateway.ini
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 
 # ini_get FILE SECTION KEY - print KEY's value from [SECTION]
 ini_get() {

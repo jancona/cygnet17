@@ -1,5 +1,5 @@
 #!/bin/sh
-# unit.sh - tests for the m17-hotspot-os shell libraries and tools
+# unit.sh - tests for the Cygnet shell libraries and tools
 # Runs anywhere with a POSIX shell and busybox/coreutils (CI runs it in an
 # Alpine container). Everything works on temporary files; nothing on the
 # host is changed.
@@ -506,10 +506,10 @@ grep -E 'rc-service (wpa_supplicant|dhcpcd) (stop|start)' "$LIB/netwatch.sh" && 
 	NW_RUN="$NW/cfg" NW_WPA_CONF="$NW/wpa.conf"
 	printf 'ctrl_interface=/var/run/wpa_supplicant\ncountry=GB\n' > "$NW/wpa.conf"
 	. "$LIB/netwatch.sh"
-	nw_ssid() { echo "M17-Setup-A1B2"; }
+	nw_ssid() { echo "Cygnet-Setup-A1B2"; }
 	nw_write_configs
 )
-grep -q '^ssid=M17-Setup-A1B2$' "$NW/cfg/hostapd.conf" && ok || fail "hostapd ssid"
+grep -q '^ssid=Cygnet-Setup-A1B2$' "$NW/cfg/hostapd.conf" && ok || fail "hostapd ssid"
 grep -q '^country_code=GB$' "$NW/cfg/hostapd.conf" && ok || fail "hostapd country"
 grep -q 'wpa' "$NW/cfg/hostapd.conf" && fail "the setup AP isn't open" || ok
 grep -q '^address=/#/192.168.4.1$' "$NW/cfg/dnsmasq.conf" && ok || fail "dnsmasq doesn't answer every name"
@@ -955,7 +955,7 @@ if [ "$(id -u)" -eq 0 ]; then
 exec /usr/bin/id "\$@"
 EOF
 	chmod +x "$MV/bin/id"
-	printf 'm17-hotspot-os\nVersion: 2026.12.03.1\n' > "$MV/release"
+	printf 'Cygnet\nVersion: 2026.12.03.1\n' > "$MV/release"
 	mv_env() { PATH="$MV/bin:$PATH" M17OS_DATA="$MV/data" M17OS_RELEASE="$MV/release" M17OS_MOVE_IDS="$MOVE_IDS" "$@"; }
 	# A rootfs with the old IDs leaves /data alone
 	echo 103 > "$MV/gw-uid"

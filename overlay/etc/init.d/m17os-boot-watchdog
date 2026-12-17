@@ -1,10 +1,10 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-boot-watchdog - count boots of a pending slot, roll back when too many
-# Part of m17-hotspot-os. Based on pistar-boot-watchdog from Pi-Star OS by
+# Part of Cygnet. Based on pistar-boot-watchdog from Pi-Star OS by
 # Andy Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 
-description="m17-hotspot-os boot watchdog (A/B slot failure detection)" # used by OpenRC
+description="Cygnet boot watchdog (A/B slot failure detection)" # used by OpenRC
 
 depend() {
 	need localmount

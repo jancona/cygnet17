@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-netwatch - the setup access point when there's no network
-# Part of m17-hotspot-os. See /usr/local/lib/m17os/netwatch.sh.
+# Part of Cygnet. See /usr/local/lib/m17os/netwatch.sh.
 
 description="Starts the setup access point when the hotspot has no network"
 

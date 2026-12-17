@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-health-check - validate a newly installed slot and clear PENDING
-# Part of m17-hotspot-os. Based on pistar-health-check from Pi-Star OS by
+# Part of Cygnet. Based on pistar-health-check from Pi-Star OS by
 # Andy Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # A pending slot is healthy when every check passes:
@@ -15,7 +15,7 @@
 # the slot stays PENDING; with HEALTH_FAIL_REBOOT the system reboots so the
 # boot watchdog counts the attempt and rolls back after MAX_BOOT_TRIES.
 
-description="m17-hotspot-os health check (validates an A/B slot after upgrade)" # used by OpenRC
+description="Cygnet health check (validates an A/B slot after upgrade)" # used by OpenRC
 
 depend() {
 	use net logger

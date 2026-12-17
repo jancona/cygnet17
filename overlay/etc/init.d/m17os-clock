@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-clock - restore the saved time at boot, save it at shutdown
-# Part of m17-hotspot-os. See /usr/local/libexec/m17os/clock.
+# Part of Cygnet. See /usr/local/libexec/m17os/clock.
 
 description="Restore the clock from the time saved on /data" # used by OpenRC
 

@@ -1,4 +1,4 @@
-# m17-hotspot-os boot configuration
+# Cygnet boot configuration
 #
 # Copy this file to the boot partition as 'm17-config.txt', remove the # from
 # the lines you want, and put the card back in the Pi. The settings are

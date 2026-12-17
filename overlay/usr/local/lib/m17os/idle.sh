@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # idle.sh - is the gateway in the middle of a transmission?
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 
 # gateway_busy LOG [NOW] - true if the dashboard log LOG shows the gateway
 # busy at NOW (seconds since the epoch; default: now): a voice stream

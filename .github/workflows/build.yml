@@ -1,4 +1,4 @@
-name: Build m17-hotspot-os
+name: Build Cygnet
 
 on:
   push:
@@ -160,13 +160,13 @@ jobs:
           printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/release.key"
           sudo chown -R "$(id -u):$(id -g)" out
           minisign -S -s "$RUNNER_TEMP/release.key" -m out/manifest.txt -x out/manifest.txt.minisig \
-            -t "m17-hotspot-os $VERSION" < /dev/null
+            -t "Cygnet $VERSION" < /dev/null
           minisign -V -p keys/release.pub -m out/manifest.txt
           rm -f "$RUNNER_TEMP/release.key"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: m17-hotspot-os-${{ env.VERSION }}
+          name: cygnet17-${{ env.VERSION }}
           path: out/
           retention-days: 30
 
@@ -175,19 +175,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION }}
-          name: m17-hotspot-os ${{ env.VERSION }}${{ inputs.rollback_test && ' (rollback test - do not install)' || '' }}
+          name: Cygnet ${{ env.VERSION }}${{ inputs.rollback_test && ' (rollback test - do not install)' || '' }}
           prerelease: ${{ inputs.rollback_test == true }}
           make_latest: ${{ inputs.rollback_test && 'false' || 'true' }}
           files: out/*
           body: |
             ${{ inputs.rollback_test && '**Rollback test build. Do not install.** It always fails its health check, so a hotspot that boots it returns to its previous slot after three tries.' || '' }}
 
-            # m17-hotspot-os ${{ env.VERSION }}
+            # Cygnet ${{ env.VERSION }}
 
             Alpine Linux with the Raspberry Pi OS kernel, m17-gateway and the M17 web dashboard,
             for Raspberry Pi Zero W, Zero 2 W, 3, 4 and 5 with a CC1200, SX1255 or MMDVM HAT.
 
-            - **First install:** write `m17-hotspot-os-${{ env.VERSION }}.img.xz` to an SD card
+            - **First install:** write `cygnet17-${{ env.VERSION }}.img.xz` to an SD card
               (Raspberry Pi Imager or balenaEtcher can write it directly).
             - **Update a running hotspot:** `doas m17os-upgrade --install`, then reboot.
 

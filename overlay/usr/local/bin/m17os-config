@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-config - boot configuration processor
-# Part of m17-hotspot-os. Based on pistar-config from Pi-Star OS by Andy
+# Part of Cygnet. Based on pistar-config from Pi-Star OS by Andy
 # Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Sources, in priority order:
@@ -100,7 +100,7 @@ save_conf() {
 	mkdir -p "$SAVED_DIR"
 	umask 077
 	cat > "$SAVED_CONF.tmp" <<EOF
-# m17-hotspot-os saved system configuration
+# Cygnet saved system configuration
 # Generated: $(date '+%Y-%m-%d %H:%M:%S')
 # Do not edit: rewritten when m17-config.txt is processed.
 user_password_hash=$(shadow_hash)

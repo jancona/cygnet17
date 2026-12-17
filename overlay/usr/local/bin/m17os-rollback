@@ -1,6 +1,6 @@
 #!/bin/sh
 # m17os-rollback - switch back to the previous A/B slot
-# Part of m17-hotspot-os. Based on pistar-rollback from Pi-Star OS by Andy
+# Part of Cygnet. Based on pistar-rollback from Pi-Star OS by Andy
 # Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Usage: m17os-rollback [--force]   (--force reboots straight away)

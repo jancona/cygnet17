@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh
 # m17os-data-resize - Expand /data partition on first boot
-# Part of m17-hotspot-os. Based on pistar-data-resize from Pi-Star OS by Andy
+# Part of Cygnet. Based on pistar-data-resize from Pi-Star OS by Andy
 # Taylor, MW0MWZ (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Two-phase resize with automatic reboot:
@@ -9,7 +9,7 @@
 #   Phase 2: kernel sees the real size at boot, resize2fs grows the fs
 # This avoids partx and device-node race conditions entirely.
 
-description="m17-hotspot-os first-boot /data partition resize" # used by OpenRC
+description="Cygnet first-boot /data partition resize" # used by OpenRC
 depend() {
 	before localmount
 }

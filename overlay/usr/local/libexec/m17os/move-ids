@@ -1,6 +1,6 @@
 #!/bin/sh
 # move-ids - move files on /data from the old account IDs to the fixed ones
-# Part of m17-hotspot-os.
+# Part of Cygnet.
 #
 # Usage: move-ids forward   (m17os-bindmounts, at boot, before any service)
 #        move-ids back      (m17os-rollback, when going back to an older release)

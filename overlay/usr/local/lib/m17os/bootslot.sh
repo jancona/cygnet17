@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # bootslot.sh - per-slot boot files on the boot partition, and slot.conf
-# Part of m17-hotspot-os. Based on Pi-Star OS by Andy Taylor, MW0MWZ
+# Part of Cygnet. Based on Pi-Star OS by Andy Taylor, MW0MWZ
 # (https://github.com/MW0MWZ/Pi-Star_OS), GPL-2.0.
 #
 # Sourced by m17os-upgrade, m17os-rollback, m17os-slot-info, the boot
