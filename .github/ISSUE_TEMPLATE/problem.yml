@@ -1,0 +1,50 @@
+name: Report a problem
+description: Something in Cygnet doesn't work, whether it's setup, the dashboard, the radio or an update.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Cygnet version
+      description: It's on the **System** admin page. If you can't get that far, use the version in the name of the file you downloaded.
+      placeholder: 2026.12.18.1
+    validations:
+      required: true
+  - type: dropdown
+    id: pi
+    attributes:
+      label: Raspberry Pi
+      options:
+        - Pi Zero W
+        - Pi Zero 2 W
+        - Pi 3 (any version)
+        - Pi 4
+        - Pi 5
+        - Other (say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: hat
+    attributes:
+      label: Radio HAT or board
+      options:
+        - MMDVM_HS hotspot board (including the Dual Hat)
+        - CC1200 HAT
+        - SX1255 HAT
+        - MMDVM repeater board (such as Repeater-Builder)
+        - Other, or not sure (describe it below)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: If you can, paste what the **Logs** admin page shows from around that time. Issues are public, so take out anything you don't want others to see.
+      render: text
