@@ -34,12 +34,14 @@ The first start takes two or three minutes: the hotspot grows its data partition
 
 **With Ethernet,** open `http://m17-hotspot.local/setup/` in a browser on a computer on the same network. If that name isn't found, see [The hotspot can't be found](troubleshooting.md#the-hotspot-cant-be-found).
 
+<img src="assets/screenshots/wizard-hat.png" width="300" alt="The setup wizard on a phone, at step 4 of 10: it found an MMDVM HAT">
+
 The wizard takes you through ten short steps:
 
 1. **Admin password:** protects the admin pages. At least 8 characters. Nothing else can be changed until it's set.
 2. **Network:** your WiFi network and its password, and the country you're in (which sets the WiFi channels the Pi may use). The Pi Zero W, Zero 2 W and Pi 3B only work with 2.4 GHz WiFi.
 3. **Station:** your callsign, the time zone, and the hotspot's name on your network (`m17-hotspot` unless you change it).
-4. **Radio HAT:** **Detect** asks the CC1200 HAT or MMDVM board what it is; the SX1255 HAT doesn't answer, so choose it yourself.
+4. **Radio HAT:** the wizard asks the HAT what it is, and chooses a CC1200 HAT or MMDVM board for you. The SX1255 HAT doesn't answer, so choose it yourself.
 5. **Firmware:** what the HAT runs, and whether there's newer firmware for it. Nothing is installed unless you ask.
 6. **Frequency:** the receive (and for a duplex board, transmit) frequency, and the transmit power. Pick a frequency your local band plan sets aside for digital voice or hotspots, and that nobody nearby uses.
 7. **Reflector:** the M17 reflector and module to link to, such as `M17-M17` module `C`, or none for local radio only.
@@ -52,6 +54,8 @@ When the wizard applies the settings, the hotspot leaves **Cygnet-Setup** and jo
 ## 5. Open the dashboard
 
 On a phone or computer on the same network, open **`http://m17-hotspot.local/`** (if you gave the hotspot another name, use that name instead of `m17-hotspot`). If the page isn't found, see [The hotspot can't be found](troubleshooting.md#the-hotspot-cant-be-found).
+
+<img src="assets/screenshots/dashboard-phone.png" width="300" alt="The dashboard on a phone, with a station on the air">
 
 - The **Dashboard** shows who's on the air, everything heard, messages and a map. Anyone on your network can see it.
 - **Admin** needs the admin password. It has every setting from the wizard and more: the HAT's firmware, the gateway's whole configuration (Expert), updates, backups, logs, and restarting or shutting down the hotspot. **System → Run setup again** goes back through the wizard.

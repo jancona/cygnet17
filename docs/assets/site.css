@@ -34,3 +34,5 @@ blockquote p { margin: .25rem 0; }
 .download { display: inline-block; margin: .5rem 0 1rem; padding: .6rem 1.2rem; border-radius: 6px;
 	background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
 @media (prefers-color-scheme: dark) { .download { color: #0d1117; } }
+main img { display: block; max-width: 100%; height: auto; margin: 1.25rem 0;
+	border: 1px solid var(--line); border-radius: 8px; }

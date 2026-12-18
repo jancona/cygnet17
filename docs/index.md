@@ -6,6 +6,8 @@ Cygnet turns a Raspberry Pi and a radio HAT into an [M17](https://m17project.org
 
 Then follow the [quick start](quick-start.md).
 
+<img src="assets/screenshots/dashboard.png" width="1200" alt="The Cygnet dashboard: a station on the air now, the list of everything heard, text messages, and a map of stations">
+
 ## What you get
 
 - **A setup wizard** on your phone. If the hotspot has no network, it starts its own WiFi network, **Cygnet-Setup-XXXX**, and the wizard opens when you join it. It sets your callsign, WiFi, radio HAT and its firmware, frequency, reflector and updates.
