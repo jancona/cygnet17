@@ -1,4 +1,9 @@
-# Cygnet
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cygnet-logo-dark.svg">
+  <img src="docs/assets/cygnet-logo-light.svg" alt="Cygnet" width="320">
+</picture>
+</h1>
 
 Cygnet is a ready-to-flash SD card image for an [M17](https://m17project.org/) hotspot or repeater: a Raspberry Pi with a CC1200, SX1255 or MMDVM radio HAT or board, running [m17-gateway](https://github.com/jancona/m17) and [m17-web](https://github.com/jancona/m17-web) (setup wizard, dashboard and admin pages).
 
