@@ -1,0 +1,28 @@
+# The cygnet17.org website, published by GitHub Pages from this folder
+# (Settings → Pages: deploy from branch main, folder /docs). Every page is
+# plain Markdown that also reads on GitHub; links between pages use the .md
+# names, which jekyll-relative-links turns into .html for the site.
+title: Cygnet
+description: A ready-to-flash SD card image for M17 hotspots and repeaters on a Raspberry Pi
+url: https://cygnet17.org
+repository: jancona/cygnet17
+markdown: kramdown
+kramdown:
+  input: GFM
+  auto_ids: true
+plugins:
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+relative_links:
+  enabled: true
+optional_front_matter:
+  remove_originals: true
+titles_from_headings:
+  enabled: true
+  strip_title: false
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default

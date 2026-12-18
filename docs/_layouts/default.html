@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.url == "/" %}{{ site.title }}: {{ site.description }}{% else %}{{ page.title }} · {{ site.title }}{% endif %}</title>
+<meta name="description" content="{{ page.description | default: site.description }}">
+<link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+</head>
+<body>
+<header>
+	<a class="brand" href="{{ '/' | relative_url }}">Cygnet</a>
+	<nav aria-label="Site">
+		<a href="{{ '/quick-start.html' | relative_url }}">Quick start</a>
+		<a href="{{ '/troubleshooting.html' | relative_url }}">Troubleshooting</a>
+		<a href="{{ '/known-issues.html' | relative_url }}">Known issues</a>
+		<a href="{{ '/updates.html' | relative_url }}">Updates</a>
+		<a href="https://github.com/jancona/cygnet17">GitHub</a>
+	</nav>
+</header>
+<main>
+{{ content }}
+</main>
+<footer>
+	<p>Cygnet is free software (GPL-2.0) for amateur radio, built on
+	<a href="https://github.com/MW0MWZ/Pi-Star_OS">Pi-Star OS</a>'s update system and
+	<a href="https://github.com/MW0MWZ/RasPINE">RasPINE</a>, for the
+	<a href="https://m17project.org/">M17 Project</a>'s open digital radio protocol.
+	<a href="https://github.com/jancona/cygnet17/edit/main/docs/{{ page.path }}">Edit this page</a> ·
+	<a href="https://github.com/jancona/cygnet17/issues">Report a problem</a></p>
+</footer>
+</body>
+</html>

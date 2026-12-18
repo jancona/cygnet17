@@ -1,0 +1,36 @@
+/* Plain on purpose: no logo yet. Follows the reader's light or dark setting. */
+:root {
+	color-scheme: light dark;
+	--fg: #1f2328; --muted: #59636e; --bg: #fff; --line: #d1d9e0;
+	--accent: #0b5cad; --code: #f3f5f7; --note: #fff8e1;
+}
+@media (prefers-color-scheme: dark) {
+	:root { --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --line: #30363d;
+		--accent: #58a6ff; --code: #161b22; --note: #2a230f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); background: var(--bg);
+	font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem;
+	padding-top: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 1.25rem; color: var(--fg); text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+nav a { color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--accent); }
+main { padding-top: 1rem; padding-bottom: 2rem; }
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; padding-bottom: 2rem; }
+a { color: var(--accent); }
+h1 { font-size: 2rem; line-height: 1.2; margin: 1rem 0; }
+h2 { font-size: 1.4rem; margin-top: 2rem; border-bottom: 1px solid var(--line); padding-bottom: .25rem; }
+h3 { font-size: 1.1rem; margin-top: 1.5rem; }
+code { background: var(--code); padding: .1em .3em; border-radius: 4px; font-size: .9em; }
+pre { background: var(--code); padding: .75rem 1rem; border-radius: 6px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: .35rem .6rem; text-align: left; vertical-align: top; }
+blockquote { margin: 1rem 0; padding: .5rem 1rem; background: var(--note); border-left: 4px solid #d4a72c; }
+blockquote p { margin: .25rem 0; }
+.download { display: inline-block; margin: .5rem 0 1rem; padding: .6rem 1.2rem; border-radius: 6px;
+	background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+@media (prefers-color-scheme: dark) { .download { color: #0d1117; } }

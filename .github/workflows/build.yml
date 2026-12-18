@@ -1,9 +1,13 @@
 name: Build Cygnet
 
 on:
+  # docs/ is the cygnet17.org website (GitHub Pages builds it), not part
+  # of the image
   push:
     branches: [main]
+    paths-ignore: ['docs/**']
   pull_request:
+    paths-ignore: ['docs/**']
   # Nightly at 05:00 UTC (midnight or 01:00 US Eastern, before hotspots'
   # default 03:00 local update hour):
   # release when the kernel or this repository changed, when the M17
@@ -60,6 +64,8 @@ jobs:
       release: ${{ steps.check.outputs.release }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # to compare with the last release's commit
       - id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -85,6 +91,12 @@ jobs:
             m17-firmware-mmdvm-hs m17-firmware-mmdvm m17-sx1255-overlay m17-web m17-web-openrc; do
             printf '%s-%s ' "$p" "$(echo "$m17_index" | awk -v p="P:$p" '$0 == p { getline; sub(/^V:/, ""); print; exit }')"
             done | sed 's/ $//')
+          # Changes to docs/ alone (the website) don't make a release
+          code_changed=true
+          if [ -n "$built_commit" ] && git diff --quiet "$built_commit" HEAD -- . ':(exclude)docs' 2>/dev/null; then
+            code_changed=false
+          fi
+          echo "Changed outside docs/ since the last release: $code_changed"
           age_days=999
           [ -n "$built_date" ] && age_days=$(( ( $(date -u +%s) - $(date -u -d "$built_date" +%s) ) / 86400 ))
           echo "Last release: kernel ${built_kernel:-?}, commit ${built_commit:-?}, ${age_days} days old"
@@ -93,7 +105,7 @@ jobs:
           echo "         now: ${latest_m17:-?}"
           if [ -z "$built_kernel" ] || [ "$built_kernel" != "$latest_kernel" ] \
              || { [ "$built_m17" != "$latest_m17" ] && [ "$age_days" -ge 7 ]; } \
-             || [ "$built_commit" != "${{ github.sha }}" ] || [ "$age_days" -ge 30 ]; then
+             || [ "$code_changed" = true ] || [ "$age_days" -ge 30 ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing changed - skipping"; echo "release=false" >> "$GITHUB_OUTPUT"
@@ -191,4 +203,5 @@ jobs:
               (Raspberry Pi Imager or balenaEtcher can write it directly).
             - **Update a running hotspot:** `doas m17os-upgrade --install`, then reboot.
 
-            See the [README](https://github.com/${{ github.repository }}#readme) for setup.
+            New to Cygnet? Start with the [quick start](https://cygnet17.org/quick-start.html).
+            [Known issues](https://cygnet17.org/known-issues.html) lists what doesn't work yet.
