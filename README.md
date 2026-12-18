@@ -11,7 +11,7 @@ Download the image, write it to a card, boot, and set it up from your phone. No 
 
 **User documentation is at [cygnet17.org](https://cygnet17.org):** the [quick start](https://cygnet17.org/quick-start.html), [troubleshooting](https://cygnet17.org/troubleshooting.html), [known issues](https://cygnet17.org/known-issues.html), [updates and rollback](https://cygnet17.org/updates.html) and the [boot configuration](https://cygnet17.org/boot-config.html) settings. Its source is the Markdown in [`docs/`](docs/), so it also reads here. This README covers how the image works and how to build it.
 
-**Cygnet is in beta.** It's tested on a Raspberry Pi Zero W and a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. It hasn't been tested on the Pi 4 or Pi 5. Current problems are listed under [known issues](https://cygnet17.org/known-issues.html).
+**Cygnet is in beta.** It's tested on a Raspberry Pi Zero W and a Zero 2 W with an MMDVM_HS_Dual_Hat, CC1200 or SX1255 HAT, on a Pi 5 with a CC1200 or SX1255 HAT, and on a Pi 3B+ with a Repeater-Builder V4. The Pi 4, and MMDVM boards on a Pi 5, haven't been tested. Current problems are listed under [known issues](https://cygnet17.org/known-issues.html).
 
 ## What's in it
 
