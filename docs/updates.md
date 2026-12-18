@@ -19,6 +19,8 @@ It never updates in the middle of a transmission: it waits up to 30 minutes for 
 
 ## The Updates page
 
+<img src="assets/screenshots/updates.png" width="1000" alt="The Updates admin page: the running and previous versions, buttons to check for updates and go back, and the automatic update choices">
+
 The **Updates** admin page shows the system version that's running and the previous one, and what the last automatic check found. From there you can:
 
 - **Check for updates** now, and install what's found: a new system version (which then waits for you to restart), or new M17 software.
