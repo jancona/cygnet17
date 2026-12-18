@@ -14,6 +14,6 @@ On the **Firmware** admin page, Repeater-Builder V3, V4 and MTR2K-446 boards loo
 
 **Workaround:** pick the file by hand. For the Repeater-Builder V4 it's `mmdvm/Repeater-Builder_v4.bin`. Repeater boards in general have had less testing than the hotspot HATs.
 
-## The Pi 4 and Pi 5 are untested
+## The Pi 4 is untested, and the Pi 5 only partly tested
 
-Cygnet is built for every Pi from the Zero W to the Pi 5, but we've only tested the Zero W, Zero 2 W and Pi 3B+. On the Pi 5 in particular, HATs may not work: its serial port and GPIO pins are numbered differently. Reports welcome.
+Cygnet is built for every Pi from the Zero W to the Pi 5, but we haven't tested it on a Pi 4. On a Pi 5 the CC1200 and SX1255 HATs work, but we haven't tried MMDVM boards there. Reports welcome.
