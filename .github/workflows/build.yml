@@ -2,12 +2,12 @@ name: Build Cygnet
 
 on:
   # docs/ is the cygnet17.org website (GitHub Pages builds it), not part
-  # of the image
+  # of the image, and neither are the issue templates
   push:
     branches: [main]
-    paths-ignore: ['docs/**']
+    paths-ignore: ['docs/**', '.github/ISSUE_TEMPLATE/**']
   pull_request:
-    paths-ignore: ['docs/**']
+    paths-ignore: ['docs/**', '.github/ISSUE_TEMPLATE/**']
   # Nightly at 05:00 UTC (midnight or 01:00 US Eastern, before hotspots'
   # default 03:00 local update hour):
   # release when the kernel or this repository changed, when the M17
@@ -91,12 +91,13 @@ jobs:
             m17-firmware-mmdvm-hs m17-firmware-mmdvm m17-sx1255-overlay m17-web m17-web-openrc; do
             printf '%s-%s ' "$p" "$(echo "$m17_index" | awk -v p="P:$p" '$0 == p { getline; sub(/^V:/, ""); print; exit }')"
             done | sed 's/ $//')
-          # Changes to docs/ alone (the website) don't make a release
+          # Changes to docs/ (the website) and the issue templates alone
+          # don't make a release
           code_changed=true
-          if [ -n "$built_commit" ] && git diff --quiet "$built_commit" HEAD -- . ':(exclude)docs' 2>/dev/null; then
+          if [ -n "$built_commit" ] && git diff --quiet "$built_commit" HEAD -- . ':(exclude)docs' ':(exclude).github/ISSUE_TEMPLATE' 2>/dev/null; then
             code_changed=false
           fi
-          echo "Changed outside docs/ since the last release: $code_changed"
+          echo "Changed outside docs/ and the issue templates since the last release: $code_changed"
           age_days=999
           [ -n "$built_date" ] && age_days=$(( ( $(date -u +%s) - $(date -u -d "$built_date" +%s) ) / 86400 ))
           echo "Last release: kernel ${built_kernel:-?}, commit ${built_commit:-?}, ${age_days} days old"

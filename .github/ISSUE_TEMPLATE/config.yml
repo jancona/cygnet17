@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Known issues
+    url: https://cygnet17.org/known-issues.html
+    about: Problems we already know about, and how to work around them.
+  - name: Troubleshooting
+    url: https://cygnet17.org/troubleshooting.html
+    about: Help when the hotspot can't be found, the wizard doesn't open, or nobody is heard.
