@@ -93,6 +93,10 @@ rc-update add swclock boot
 for s in m17os-data-resize m17os-varlog m17os-clock m17os-bindmounts m17os-config m17os-boot-watchdog; do
 	rc-update add "$s" boot
 done
+# Generates /etc/machine-id if it's empty, as it is in the image (below).
+# After m17os-bindmounts, so the ID is written to /data and OS updates keep it.
+rc-update add machine-id boot
+echo 'rc_after="m17os-bindmounts"' > /etc/conf.d/machine-id
 for s in dropbear crond ntpd avahi-daemon nginx mosquitto m17-gateway m17-web m17os-netwatch m17os-health-check; do
 	rc-update add "$s" default
 done
@@ -286,6 +290,10 @@ chmod 0700 /var/lib/m17os
 # /var/log is a tmpfs on the running system: record the directories
 # packages created here so m17os-varlog can recreate them at boot
 find /var/log -mindepth 1 -type d -exec stat -c '%a %U:%G %n' {} + | sort -k3 > /etc/m17os/var-log-dirs
+
+# A package's install script generates a machine ID, which every hotspot
+# would share. Empty, so each generates its own at boot.
+: > /etc/machine-id
 
 rm -f /boot/initramfs 2>/dev/null || true
 rm -rf /var/cache/apk/*
