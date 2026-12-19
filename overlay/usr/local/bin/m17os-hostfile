@@ -146,6 +146,7 @@ restart_if_due() {
 	waited=0
 	while [ -e "$RESTART_DUE" ]; do
 		# Something else (the web pages, an update) has restarted it since
+		# shellcheck disable=SC3013  # busybox has -nt
 		if [ "$GATEWAY_PID" -nt "$RESTART_DUE" ]; then
 			rm -f "$RESTART_DUE"
 			return 0
