@@ -51,7 +51,7 @@ How it works:
 - The card has two root partitions. An update is written to the one that isn't running, and its kernel and device trees go to that slot's own directory on the boot partition (`slotA/`, `slotB/`). Switching slots means changing one line, `os_prefix=` in `config.txt`, so the running system is never modified.
 - After switching, the new slot is **pending**. On each boot the watchdog counts an attempt. Then the health check waits for the network (if one is configured), m17-gateway (if a callsign is set) and the dashboard. Hooks live in `/etc/m17os/health.d/`. If they pass, the slot is marked good. If they don't, the Pi reboots, and after three failed attempts it switches back to the previous slot.
 - Upgrades, pending boots, health check results and rollbacks are recorded in `/data/log/m17os-events.log`, which survives the reboots they cause.
-- `/data` holds everything that must survive an update: WiFi, SSH keys, the gateway configuration and host files, m17-web's settings and history, home directories, the `m17` password, and the machine ID (generated on first boot).
+- `/data` holds everything that must survive an update: WiFi, SSH keys, the gateway configuration and host files, m17-web's settings and history, home directories, the `m17` password, the machine ID (generated on first boot), and the DHCP client ID.
 - If a slot won't boot at all, put the card in a PC and change `os_prefix=slotA/` to `os_prefix=slotB/` (or the reverse) at the end of `config.txt`.
 
 ### Automatic updates

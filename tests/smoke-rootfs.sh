@@ -138,6 +138,33 @@ for dir in $persisted; do
 done
 ok
 
+section "The DHCP client ID is kept by OS updates"
+[ -z "$(ls -A /var/lib/dhcpcd)" ] && ok || fail "the image has DHCP state: $(ls -A /var/lib/dhcpcd)"
+grep -q '^clientid$' /etc/dhcpcd/dhcpcd.conf && ok || fail "dhcpcd.conf doesn't use the client ID"
+mode=$(stat -c '%a %u:%g' /var/lib/dhcpcd)
+# A container can't mount, so a symlink stands in for the bind mount. In a
+# subshell, with only this directory: the rest of the service is left out.
+boot_dhcpcd_dir() (
+	ebegin() { :; }; eend() { return "${1:-0}"; }; ewarn() { :; }
+	mount() { rm -rf "$3"; ln -s "$2" "$3"; }
+	. /etc/init.d/m17os-bindmounts
+	case " $ENSURE_DIRS " in *" var/lib/dhcpcd "*) ENSURE_DIRS=var/lib/dhcpcd ;; *) ENSURE_DIRS="" ;; esac
+	# shellcheck disable=SC2034 # used by start
+	PERSIST_ROOTS=var/lib ENSURE_FILES=""
+	start
+)
+new_slot() { rm -rf /var/lib/dhcpcd; mkdir -m "${mode%% *}" /var/lib/dhcpcd; }
+boot_dhcpcd_dir
+check "DHCP state directory on /data" "$mode" "$(stat -c '%a %u:%g' /data/var/lib/dhcpcd 2>&1)"
+# dhcpcd can't run under QEMU, so this writes what it would
+duid=00:01:00:01:32:b8:07:01:02:00:00:00:00:01
+echo "$duid" > /var/lib/dhcpcd/duid
+new_slot
+boot_dhcpcd_dir
+check "DUID after an OS update" "$duid" "$(cat /var/lib/dhcpcd/duid 2>&1)"
+new_slot
+rm -rf /data/var/lib/dhcpcd
+
 section "Boot partition checked at boot"
 # OpenRC's fsck service runs "fsck -A -p" before localmount; without
 # fsck.vfat the boot partition was skipped, and a power cut left it dirty
