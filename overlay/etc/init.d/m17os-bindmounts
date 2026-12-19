@@ -15,8 +15,10 @@ description="Bind mount /data/etc/* and /data/var/lib/* over /etc and /var/lib" 
 PERSIST_ROOTS="etc var/lib"
 
 # Always persisted: created on /data when the rootfs has them, so systems
-# whose /data predates them pick them up too.
-ENSURE_DIRS="etc/dropbear etc/wpa_supplicant etc/dhcpcd etc/m17-gateway var/lib/m17-gateway var/lib/m17-web var/lib/m17os"
+# whose /data predates them pick them up too. var/lib/dhcpcd has the DHCP
+# client ID (DUID): dhcpcd generates it from the time, so without this each
+# OS update would look like a new device to the router.
+ENSURE_DIRS="etc/dropbear etc/wpa_supplicant etc/dhcpcd etc/m17-gateway var/lib/dhcpcd var/lib/m17-gateway var/lib/m17-web var/lib/m17os"
 
 # Single files, for the ones directly in /etc. Each starts out empty on
 # /data, not seeded from the rootfs: Alpine's machine-id service fills in
