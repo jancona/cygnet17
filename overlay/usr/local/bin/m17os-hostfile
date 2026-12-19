@@ -1,0 +1,228 @@
+#!/bin/sh
+# m17os-hostfile - refresh M17Hosts.txt, the downloaded list of M17 reflectors
+# Part of Cygnet.
+#
+# Usage: m17os-hostfile          refresh it now (cron, every night)
+#        m17os-hostfile --boot   refresh it if it's more than a day old,
+#                                trying until that works (the m17os-hostfile
+#                                service, in the background)
+#        m17os-hostfile --web    refresh it now, with a shorter wait for an
+#                                idle gateway (the Updates page's button)
+#
+# The gateway reads the list only when it starts, so it is restarted if the
+# reflectors changed (not for the date in the comments, which changes with
+# every list), and only if it's running. A restart drops the reflector link,
+# so it waits until the gateway is idle. If that takes too long,
+# $RUN/hostfile-restart stays, and the next refresh tries again.
+#
+# A download that fails or isn't a host file leaves the current one alone.
+# The user's own reflectors are in OverrideHosts.txt, which this never
+# touches. The file's modification time is when it was last refreshed, also
+# if the list was the same.
+#
+# Prints what happened, with these lines for m17-web:
+#   HOSTFILE=updated|unchanged|failed
+#   ERROR=why              (failed)
+#   GATEWAY=restarted|busy|stopped|reboot|failed
+#                          if the gateway needs the new list: restarted;
+#                          stayed busy; isn't running; waits for the reboot
+#                          a HAT change needs; or didn't restart
+# Exit status: 0, or 1 if the download failed.
+
+set -u
+
+FILE="${M17OS_HOSTFILE:-/var/lib/m17-gateway/M17Hosts.txt}"
+URL="${M17OS_HOSTFILE_URL:-https://m17-project.github.io/hostfiles/M17Hosts.txt}"
+RUN="${M17OS_RUN:-/run/m17os}"
+LIB_DIR="${M17OS_LIB:-/usr/local/lib/m17os}"
+DASHBOARD_LOG="${M17OS_DASHBOARD_LOG:-/data/log/m17-gateway/dashboard.log}"
+RC_SERVICE="${M17OS_RC_SERVICE:-rc-service}"
+IDLE_POLL="${M17OS_IDLE_POLL:-10}"
+MIN_HOSTS="${M17OS_MIN_HOSTS:-20}"     # fewer isn't the real list (it has over 200)
+MAX_AGE=86400                          # seconds; older is stale
+BOOT_POLL="${M17OS_BOOT_POLL:-60}"     # seconds between tries after boot
+BOOT_SETTLE="${M17OS_BOOT_SETTLE:-15}" # tries, then give the clock up as set
+BOOT_RETRY="${M17OS_BOOT_RETRY:-600}"  # seconds between tries after those
+
+RESTART_DUE="$RUN/hostfile-restart"
+LOCK="$RUN/hostfile.lock"
+# supervise-daemon writes it each time the gateway service is started
+GATEWAY_PID="${M17OS_GATEWAY_PID:-/run/supervise-m17-gateway.pid}"
+QUIET=false   # true: don't log failures
+
+# shellcheck source=../lib/m17os/bootslot.sh
+. "$LIB_DIR/bootslot.sh"
+# shellcheck source=../lib/m17os/idle.sh
+. "$LIB_DIR/idle.sh"
+
+MODE=now
+IDLE_WAIT=1800
+case "$#:${1:-}" in
+	0:) ;;
+	1:--boot) MODE=boot ;;
+	1:--web) IDLE_WAIT=300 ;;
+	*) echo "Usage: m17os-hostfile [--boot | --web]" >&2; exit 2 ;;
+esac
+IDLE_WAIT="${M17OS_IDLE_WAIT:-$IDLE_WAIT}"
+
+# entries FILE - its reflectors as the gateway reads them, one
+# "NAME ADDRESS PORT" per line, sorted
+entries() {
+	awk '$1 !~ /^#/ && NF >= 3 && $3 ~ /^[0-9]+$/ { print $1, $2, $3 }' "$1" 2>/dev/null | sort
+}
+
+# valid FILE - it's a host file: enough reflectors, and hardly anything else
+# (an error page has neither)
+valid() {
+	awk -v min="$MIN_HOSTS" '
+		NF == 0 || $1 ~ /^#/ { next }
+		NF >= 3 && $3 ~ /^[0-9]+$/ && $3 > 0 && $3 < 65536 { good++; next }
+		{ bad++ }
+		END { exit !(good >= min && bad * 10 <= good) }
+	' "$1"
+}
+
+failed() {
+	$QUIET || logger -t m17os-hostfile "not refreshed: $1" 2>/dev/null
+	echo "The reflector list wasn't refreshed: $1"
+	echo "HOSTFILE=failed"
+	echo "ERROR=$1"
+	return 1
+}
+
+# refresh - download the list and put it in place; leaves $RESTART_DUE if the
+# reflectors changed. Runs in a subshell holding the lock.
+refresh() {
+	new="$RUN/hostfile.new"
+	rm -f "$new"
+	if ! err=$(curl -fsS --connect-timeout 20 --max-time 60 -A cygnet17 -o "$new" "$URL" 2>&1); then
+		rm -f "$new"
+		failed "$(echo "${err:-the download failed}" | head -n 1)"
+		return 1
+	fi
+	if ! valid "$new"; then
+		rm -f "$new"
+		failed "what was downloaded isn't a reflector list"
+		return 1
+	fi
+	changed=true
+	[ "$(entries "$new")" = "$(entries "$FILE")" ] && changed=false
+
+	# Written beside it and renamed, so that a power cut leaves the old file
+	# or the new one, never half of one. mktemp, because the gateway's user
+	# can write to this directory.
+	rm -f "${FILE%/*}"/.M17Hosts.??????
+	if ! { tmp=$(mktemp "${FILE%/*}/.M17Hosts.XXXXXX") && cat "$new" > "$tmp" &&
+		chown m17-gateway:m17-gateway-control "$tmp" && chmod 664 "$tmp" &&
+		sync && mv -f "$tmp" "$FILE"; } 2>/dev/null; then
+		rm -f "$new" "${tmp:-}"
+		failed "$FILE can't be written"
+		return 1
+	fi
+	rm -f "$new"
+	n=$(entries "$FILE" | wc -l | tr -d ' ')
+	if $changed; then
+		touch "$RESTART_DUE"
+		echo "The reflector list was updated: $n reflectors"
+		echo "HOSTFILE=updated"
+	else
+		echo "The reflector list is up to date: $n reflectors"
+		echo "HOSTFILE=unchanged"
+	fi
+}
+
+# locked_refresh - refresh, one at a time
+locked_refresh() {
+	(
+		flock 9 || exit 1
+		refresh 9>&-
+	) 9> "$LOCK"
+}
+
+# restart_if_due - restart the gateway if it needs a new list, once it's idle.
+# A stopped one (or one that isn't set up, which won't start) reads the list
+# when it starts.
+restart_if_due() {
+	waited=0
+	while [ -e "$RESTART_DUE" ]; do
+		# Something else (the web pages, an update) has restarted it since
+		if [ "$GATEWAY_PID" -nt "$RESTART_DUE" ]; then
+			rm -f "$RESTART_DUE"
+			return 0
+		fi
+		if ! "$RC_SERVICE" m17-gateway status >/dev/null 2>&1; then
+			# Not while firmware is written: the gateway is back after it
+			if ! firmware_flashing; then
+				rm -f "$RESTART_DUE"
+				echo "The gateway isn't running; it uses the list when it starts"
+				echo "GATEWAY=stopped"
+				return 0
+			fi
+		elif [ -e "$RUN/reboot-needed" ]; then
+			# It would start with the new HAT's settings before the Pi is
+			# set up for it (see admin-helper)
+			echo "The gateway uses the list after the restart that's due"
+			echo "GATEWAY=reboot"
+			return 0
+		elif ! gateway_busy "$DASHBOARD_LOG"; then
+			rm -f "$RESTART_DUE"
+			if "$RC_SERVICE" m17-gateway restart >/dev/null 2>&1; then
+				slot_event "hostfile: new reflector list; restarted the gateway"
+				echo "Restarted the gateway to use it"
+				echo "GATEWAY=restarted"
+			else
+				slot_event "hostfile: new reflector list, but the gateway didn't restart"
+				echo "The gateway didn't restart"
+				echo "GATEWAY=failed"
+			fi
+			return 0
+		fi
+		if [ "$waited" -ge "$IDLE_WAIT" ]; then
+			slot_event "hostfile: new reflector list; the gateway stayed busy, so it wasn't restarted"
+			echo "The gateway stayed busy, so it wasn't restarted"
+			echo "GATEWAY=busy"
+			return 0
+		fi
+		[ "$waited" -eq 0 ] && echo "Waiting for the gateway to be idle"
+		sleep "$IDLE_POLL"
+		waited=$((waited + IDLE_POLL))
+	done
+}
+
+# stale - the list is missing, or more than a day old. Also if it's from more
+# than a day ahead: it was written with a wrong clock.
+stale() {
+	[ -s "$FILE" ] || return 0
+	age=$(( $(date +%s) - $(stat -c %Y "$FILE") ))
+	[ "$age" -gt "$MAX_AGE" ] || [ "$age" -lt "-$MAX_AGE" ]
+}
+
+[ "$(id -u)" -eq 0 ] || { echo "m17os-hostfile: must be run as root" >&2; exit 2; }
+[ -d "${FILE%/*}" ] || exit 0
+mkdir -p "$RUN"
+
+if [ "$MODE" = boot ]; then
+	# The Pi may have no clock battery: until the network sets the time, the
+	# clock is behind (it starts at the last time saved), so a stale list can
+	# look fresh. Keep looking for a while. A list that looks stale is. The
+	# download fails while there's no network, or while the clock is too far
+	# behind for HTTPS; then try again, for as long as it takes.
+	try=0
+	while :; do
+		if stale; then
+			locked_refresh && break
+			QUIET=true   # one line in the log is enough
+		elif [ "$try" -ge "$BOOT_SETTLE" ]; then
+			break
+		fi
+		try=$((try + 1))
+		if [ "$try" -le "$BOOT_SETTLE" ]; then sleep "$BOOT_POLL"; else sleep "$BOOT_RETRY"; fi
+	done
+	restart_if_due
+	exit 0
+fi
+
+locked_refresh
+rc=$?
+restart_if_due
+exit "$rc"

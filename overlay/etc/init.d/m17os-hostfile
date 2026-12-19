@@ -1,0 +1,32 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh
+# m17os-hostfile - refresh the M17 reflector host file if it's stale
+# Part of Cygnet. The nightly refresh (/etc/periodic/daily/m17-hostfile)
+# doesn't reach a hotspot that's off or offline then.
+
+description="Refreshes the M17 reflector list after boot if it's old" # used by OpenRC
+
+depend() {
+	need localmount
+	after m17os-bindmounts m17os-clock m17-gateway m17os-health-check
+}
+
+start() {
+	ebegin "Checking the M17 reflector list in the background"
+	# It waits for the network and the clock, so never in the foreground.
+	# It ends when it's done, so it isn't a daemon for OpenRC to watch.
+	/usr/local/bin/m17os-hostfile --boot </dev/null >/dev/null 2>&1 &
+	echo "$!" > /run/m17os-hostfile.pid
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping the M17 reflector list check"
+	pid=$(cat /run/m17os-hostfile.pid 2>/dev/null)
+	rm -f /run/m17os-hostfile.pid
+	# Only if the number is still this script's
+	if [ -n "$pid" ] && grep -q m17os-hostfile "/proc/$pid/cmdline" 2>/dev/null; then
+		kill "$pid"
+	fi
+	eend 0
+}
