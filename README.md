@@ -73,6 +73,10 @@ doas m17os-autoupdate --now      # update now (still waits for an idle gateway)
 
 To change the settings later, edit `/var/lib/m17os/autoupdate.conf` (`AUTO_UPDATE=auto|notify|off`, `UPDATE_HOUR=0-23`) or drop a new `m17-config.txt` on the boot partition.
 
+### The reflector list
+
+`m17os-hostfile` downloads `M17Hosts.txt`, the list of M17 reflectors, to `/var/lib/m17-gateway/`. It runs nightly at 02:00 (from `/etc/periodic/daily`), after boot if the list is more than a day old (the `m17os-hostfile` service, in the background, trying until there's a network), and from the Updates admin page. A download that fails or isn't a host file leaves the old list alone. The gateway reads the list only when it starts, so it's restarted if the reflectors changed, once it's idle and only if it was running. The user's own `OverrideHosts.txt` isn't touched.
+
 ## Hardware notes
 
 - The HAT uses the PL011 UART on GPIO 14/15 (`/dev/ttyAMA0`); Bluetooth is moved to the mini UART (`dtoverlay=miniuart-bt`), and no serial console is started.

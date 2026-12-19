@@ -97,7 +97,7 @@ done
 # After m17os-bindmounts, so the ID is written to /data and OS updates keep it.
 rc-update add machine-id boot
 echo 'rc_after="m17os-bindmounts"' > /etc/conf.d/machine-id
-for s in dropbear crond ntpd avahi-daemon nginx mosquitto m17-gateway m17-web m17os-netwatch m17os-health-check; do
+for s in dropbear crond ntpd avahi-daemon nginx mosquitto m17-gateway m17-web m17os-netwatch m17os-health-check m17os-hostfile; do
 	rc-update add "$s" default
 done
 # setup-alpine normally adds these. Without mount-ro the root filesystem is

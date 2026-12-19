@@ -67,7 +67,7 @@ section "Services"
 for s in m17os-data-resize m17os-varlog m17os-clock m17os-bindmounts m17os-config m17os-boot-watchdog machine-id wpa_supplicant dhcpcd; do
 	[ -L "/etc/runlevels/boot/$s" ] && ok || fail "$s not in boot runlevel"
 done
-for s in dropbear crond ntpd avahi-daemon nginx m17-gateway m17-web m17os-health-check; do
+for s in dropbear crond ntpd avahi-daemon nginx m17-gateway m17-web m17os-health-check m17os-hostfile; do
 	[ -L "/etc/runlevels/default/$s" ] && ok || fail "$s not in default runlevel"
 done
 for s in killprocs savecache mount-ro; do
@@ -396,6 +396,39 @@ check "OverrideHostFile migrated" /var/lib/m17-gateway/OverrideHosts.txt "$(ini_
 check "migrated owner" "m17-gateway:m17-gateway-control" "$(stat -c %U:%G /var/lib/m17-gateway/OverrideHosts.txt)"
 sh /usr/local/bin/m17os-config > /tmp/migrate2.log 2>&1
 grep -q 'Moved' /tmp/migrate2.log && fail "migration ran a second time" || ok
+
+section "The reflector list is refreshed (m17os-hostfile)"
+# A real download with the image's own curl and busybox. The gateway isn't
+# running here, and must stay that way.
+H=/var/lib/m17-gateway/M17Hosts.txt
+cp -p "$H" /tmp/hosts.saved
+cp -p /var/lib/m17-gateway/OverrideHosts.txt /tmp/override.saved
+[ -x /etc/periodic/daily/m17-hostfile ] && ok || fail "no nightly refresh"
+command -v flock >/dev/null && ok || fail "no flock"
+# supervise-daemon's pid file is where m17os-hostfile looks: its time says
+# whether the gateway has restarted
+mkdir -p /run/openrc
+RC_SVCNAME=hostfile-test supervise-daemon hostfile-test --start /bin/sleep -- 60 >/dev/null 2>&1
+i=0; while [ ! -s /run/supervise-hostfile-test.pid ] && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
+[ -s /run/supervise-hostfile-test.pid ] && ok || fail "supervise-daemon's pid file has moved: $(ls /run)"
+kill "$(cat /run/supervise-hostfile-test.pid 2>/dev/null)" 2>/dev/null
+# The service: returns at once, and refreshes a stale list in the background
+echo "M17-OLD 192.0.2.1 17000" > "$H"
+touch -d '2026-01-01 00:00' "$H"
+( ebegin() { :; }; eend() { return "${1:-0}"; }; . /etc/init.d/m17os-hostfile; start ) && ok || fail "m17os-hostfile service"
+i=0; while grep -q M17-OLD "$H" && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done
+[ "$(grep -c '^M17-' "$H")" -gt 20 ] && ok || fail "stale list not refreshed: $(head -3 "$H")"
+check "host file owner and mode" "m17-gateway:m17-gateway-control 664" "$(stat -c '%U:%G %a' "$H")"
+sleep 5
+/etc/periodic/daily/m17-hostfile && ok || fail "nightly refresh failed"
+# No network: the list stays
+before=$(md5sum < "$H")
+M17OS_HOSTFILE_URL=https://127.0.0.1:1/M17Hosts.txt /usr/local/bin/m17os-hostfile > /tmp/hostfile.out 2>&1
+check "failed refresh's exit" 1 "$?"
+check "failed refresh keeps the list" "$before" "$(md5sum < "$H")"
+grep -q '^HOSTFILE=failed' /tmp/hostfile.out && ok || fail "failed refresh: $(cat /tmp/hostfile.out)"
+cmp -s /tmp/override.saved /var/lib/m17-gateway/OverrideHosts.txt && ok || fail "OverrideHosts.txt changed"
+cp -p /tmp/hosts.saved "$H"
 
 section "The admin password moves from the old dashboard"
 # An older hotspot: rpi-dashboard's config.php on /data, no m17-web file

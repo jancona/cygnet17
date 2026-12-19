@@ -898,6 +898,159 @@ bk job-status restore | grep -qx 'state=failed' && ok || fail "failed restore no
 check "failed restore restarts the gateway, no reboot" "rc-service m17-gateway stop|rc-service m17-gateway start" "$(tr '\n' '|' < "$BK/calls" | sed 's/|$//')"
 [ -e "$BK/marker" ] && ok || fail "failed restore removed the password marker"
 
+# ── m17os-hostfile (stand-in curl and gateway) ───────────────────────
+HF="$T/hostfile"
+mkdir -p "$HF/bin" "$HF/state" "$HF/run"
+HFILE="$HF/state/M17Hosts.txt"
+# curl copies $HF/served to its -o file; without it, the download fails
+# ($HF/partial: after writing some of it)
+cat > "$HF/bin/curl" <<EOF
+#!/bin/sh
+echo x >> "$HF/downloads"
+while [ \$# -gt 1 ]; do [ "\$1" = -o ] && out="\$2"; shift; done
+[ -f "$HF/partial" ] && { head -c 900 "$HF/served" > "\$out"; echo "curl: (18) transfer closed" >&2; exit 18; }
+[ -f "$HF/served" ] || { echo "curl: (6) Could not resolve host" >&2; exit 6; }
+cat "$HF/served" > "\$out"
+EOF
+# The gateway runs unless $HF/stopped exists
+cat > "$HF/bin/rc-service" <<EOF
+#!/bin/sh
+[ "\$2" = status ] && { [ ! -e "$HF/stopped" ]; exit; }
+echo "\$*" >> "$HF/calls"
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$HF/bin/logger"
+chmod +x "$HF/bin/"*
+hf_hosts() { # hf_hosts DATE ADDRESS - a host file: 30 reflectors, the first at ADDRESS
+	printf '# Generated: %s\n#\nM17-000 %s 17000\n' "$1" "$2"
+	i=10; while [ $i -lt 39 ]; do echo "M17-0$i 192.0.2.$i 17000"; i=$((i + 1)); done
+}
+hf_env() {
+	PATH="$HF/bin:$PATH" M17OS_HOSTFILE="$HFILE" M17OS_RUN="$HF/run" M17OS_LIB="$LIB" M17OS_EVENT_LOG="$HF/events.log" \
+		M17OS_DASHBOARD_LOG="$HF/dashboard.log" M17OS_RC_SERVICE="$HF/bin/rc-service" M17OS_GATEWAY_PID="$HF/gateway.pid" \
+		M17OS_IDLE_WAIT="${HF_WAIT:-0}" M17OS_IDLE_POLL=1 M17OS_BOOT_POLL=1 M17OS_BOOT_SETTLE="${HF_SETTLE:-2}" M17OS_BOOT_RETRY=1 "$@"
+}
+# hf ARGS - run it; prints its exit code, KEY=VALUE results and what it ran
+hf() {
+	: > "$HF/calls"; : > "$HF/downloads"
+	hf_env sh "$BIN/m17os-hostfile" "$@" > "$HF/out" 2>&1
+	_rc=$?
+	{ echo "$_rc"; grep -E '^(HOSTFILE|GATEWAY)=' "$HF/out"; cat "$HF/calls"; } | tr '\n' ' ' | sed 's/ $//'
+}
+hf_downloads() { wc -l < "$HF/downloads" | tr -d ' '; }
+hf_busy() { printf '{"time":"%s","type":"RF","subtype":"Voice Start"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$HF/dashboard.log"; }
+hf_age() { touch -d "@$(( $(date +%s) - $1 ))" "$HFILE"; } # hf_age SECONDS
+hf_refused() { # hf_refused WHAT - the download is refused and the list kept
+	check "hostfile: $1 refused" "1 HOSTFILE=failed" "$(hf)"
+	cmp -s "$HF/good" "$HFILE" && ok || fail "hostfile: $1 replaced the list"
+}
+if [ "$(id -u)" -eq 0 ] && getent group >/dev/null 2>&1 && command -v addgroup >/dev/null; then
+	addgroup -S m17-gateway-control 2>/dev/null
+	addgroup -S m17-gateway 2>/dev/null
+	adduser -S -D -H -G m17-gateway m17-gateway 2>/dev/null
+	hf_hosts Monday 192.0.2.1 > "$HFILE"
+	hf_hosts Tuesday 192.0.2.2 > "$HF/served"
+	check "hostfile: new reflectors, gateway restarted" "0 HOSTFILE=updated GATEWAY=restarted m17-gateway restart" "$(hf)"
+	cmp -s "$HF/served" "$HFILE" && ok || fail "hostfile: not installed"
+	check "hostfile: owner and mode" "m17-gateway:m17-gateway-control 664" "$(stat -c '%U:%G %a' "$HFILE")"
+	grep -q 'hostfile: new reflector list; restarted the gateway' "$HF/events.log" && ok || fail "hostfile: restart not in the event log"
+
+	# Only the date in the comments (and the order) changed
+	hf_hosts Wednesday 192.0.2.2 | sort -r > "$HF/served"
+	hf_age 200000
+	check "hostfile: same reflectors, no restart" "0 HOSTFILE=unchanged" "$(hf)"
+	[ $(( $(date +%s) - $(stat -c %Y "$HFILE") )) -lt 60 ] && ok || fail "hostfile: an unchanged list still looks old"
+
+	# Nothing bad replaces the list
+	cp "$HFILE" "$HF/good"
+	hf_hosts Thursday 192.0.2.3 > "$HF/full"
+	rm "$HF/served"; hf_refused "a failed download"
+	grep -q '^ERROR=curl: (6) Could not resolve host$' "$HF/out" && ok || fail "hostfile: no reason: $(cat "$HF/out")"
+	cp "$HF/full" "$HF/served"; touch "$HF/partial"; hf_refused "a partial download"; rm "$HF/partial"
+	: > "$HF/served"; hf_refused "an empty file"
+	printf '# Generated: x\n#\n' > "$HF/served"; hf_refused "a file with only comments"
+	printf '<!DOCTYPE html>\n<html><body>\n<h1>Site not found</h1>\n</body></html>\n' > "$HF/served"; hf_refused "an error page"
+	head -n 12 "$HF/full" > "$HF/served"; hf_refused "a much too short list"
+	{ cat "$HF/full"; i=0; while [ $i -lt 10 ]; do echo "<p>some page text here</p>"; i=$((i + 1)); done; } > "$HF/served"
+	hf_refused "a list mixed with a page"
+	left=$(find "$HF/state" "$HF/run" -name '*.new' -o -name '.M17Hosts*')
+	[ -z "$left" ] && ok || fail "hostfile: files left: $left"
+	# One odd line doesn't freeze the list
+	{ cat "$HF/full"; echo "M17-ODD"; } > "$HF/served"
+	check "hostfile: one bad line accepted" "0 HOSTFILE=updated GATEWAY=restarted m17-gateway restart" "$(hf)"
+
+	# A stopped gateway stays stopped
+	hf_hosts x 192.0.2.4 > "$HF/served"; touch "$HF/stopped"
+	check "hostfile: stopped gateway left alone" "0 HOSTFILE=updated GATEWAY=stopped" "$(hf)"
+	rm "$HF/stopped"
+	check "hostfile: and not restarted later" "0 HOSTFILE=unchanged" "$(hf)"
+
+	# A busy one is left alone, and restarted at the next refresh
+	hf_hosts x 192.0.2.5 > "$HF/served"; hf_busy
+	check "hostfile: busy gateway left alone" "0 HOSTFILE=updated GATEWAY=busy" "$(hf)"
+	rm "$HF/dashboard.log"
+	check "hostfile: restarted next time" "0 HOSTFILE=unchanged GATEWAY=restarted m17-gateway restart" "$(hf)"
+	hf_hosts x 192.0.2.6 > "$HF/served"; hf_busy
+	( sleep 2; rm "$HF/dashboard.log" ) &
+	check "hostfile: waits for an idle gateway" "0 HOSTFILE=updated GATEWAY=restarted m17-gateway restart" "$(HF_WAIT=20 hf --web)"
+	wait
+	# Restarted by something else meanwhile
+	hf_hosts x 192.0.2.7 > "$HF/served"; hf_busy; hf >/dev/null
+	rm "$HF/dashboard.log"; sleep 1; touch "$HF/gateway.pid"
+	check "hostfile: no second restart" "0 HOSTFILE=unchanged" "$(hf)"
+	[ -e "$HF/run/hostfile-restart" ] && fail "hostfile: restart still due" || ok
+	rm "$HF/gateway.pid"
+	# A HAT change is waiting for a reboot
+	hf_hosts x 192.0.2.8 > "$HF/served"; touch "$HF/run/reboot-needed"
+	check "hostfile: reboot due" "0 HOSTFILE=updated GATEWAY=reboot" "$(hf)"
+	rm "$HF/run/reboot-needed" "$HF/run/hostfile-restart"
+
+	# After boot
+	hf_hosts x 192.0.2.9 > "$HF/served"
+	check "hostfile --boot: fresh list left alone" "0" "$(hf --boot)"
+	check "hostfile --boot: fresh, no download" 0 "$(hf_downloads)"
+	hf_age 90000
+	check "hostfile --boot: stale list refreshed" "0 HOSTFILE=updated GATEWAY=restarted m17-gateway restart" "$(hf --boot)"
+	check "hostfile --boot: one download" 1 "$(hf_downloads)"
+	hf_age -200000
+	check "hostfile --boot: list from the future refreshed" "0 HOSTFILE=unchanged" "$(hf --boot)"
+	rm "$HFILE"
+	check "hostfile --boot: missing list" "0 HOSTFILE=updated GATEWAY=restarted m17-gateway restart" "$(hf --boot)"
+	# The network comes up late, after the first tries
+	mv "$HF/served" "$HF/later"; hf_age 200000
+	( sleep 4; mv "$HF/later" "$HF/served" ) &
+	hf --boot >/dev/null; wait
+	check "hostfile --boot: keeps trying" "HOSTFILE=unchanged" "$(grep '^HOSTFILE' "$HF/out" | tail -n 1)"
+	[ "$(hf_downloads)" -ge 4 ] && ok || fail "hostfile --boot: $(hf_downloads) tries"
+	# The clock is set late: the list looks fresh at first
+	( sleep 2; hf_age 200000 ) &
+	check "hostfile --boot: waits for the clock" "0 HOSTFILE=unchanged" "$(HF_SETTLE=6 hf --boot)"
+	wait
+	check "hostfile: unknown option" 2 "$(hf --bogus)"
+
+	# The admin helper's job
+	# (it sets its own PATH, so a wrapper puts the stand-ins first again)
+	printf '#!/bin/sh\nPATH="%s:$PATH" exec sh "%s" "$@"\n' "$HF/bin" "$BIN/m17os-hostfile" > "$HF/tool"
+	chmod +x "$HF/tool"
+	hfh() { hf_env env M17OS_HOSTFILE_TOOL="$HF/tool" sh "$REPO_DIR/overlay/usr/local/libexec/m17os/admin-helper" "$@"; }
+	hfjob() { # run the job; its status goes to $HF/job
+		hfh job-start hostfile | grep -q '^started=[0-9]' && ok || fail "hostfile job didn't start"
+		i=0; while hfh job-status hostfile | grep -qx 'state=running' && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+		hfh job-status hostfile > "$HF/job"
+	}
+	hf_hosts x 192.0.2.10 > "$HF/served"
+	hfjob
+	for l in state=ok exit=0 'log: HOSTFILE=updated' 'log: GATEWAY=restarted'; do
+		grep -qx "$l" "$HF/job" && ok || fail "hostfile job: no '$l': $(cat "$HF/job")"
+	done
+	rm "$HF/served"
+	hfjob
+	grep -qx 'state=failed' "$HF/job" && ok || fail "failed hostfile job not reported"
+	printf 'state=running\nstarted=1\n' > "$HF/run/job-packages.status"; echo $$ > "$HF/run/job-packages.pid"
+	hfh job-start hostfile >/dev/null 2>&1; check "hostfile job refused during another" 2 "$?"
+else
+	echo "skip: m17os-hostfile tests need root and Alpine's addgroup"
+fi
+
 # ── m17os-rollback and m17os-upgrade: releases rolled back from ──────
 RB="$T/rbk"
 mkdir -p "$RB/fw/slotA" "$RB/fw/slotB" "$RB/bin" "$RB/tmp"

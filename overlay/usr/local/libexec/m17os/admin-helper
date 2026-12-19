@@ -70,13 +70,14 @@
 #   admin-helper ssh-key-remove KEY removes the key whose base64 part is KEY
 #   admin-helper os-status          m17os-slot-info --json, then the last
 #                                   automatic update run as update.KEY=VALUE
-#   admin-helper job-start check|os-check|os-install|packages
+#   admin-helper job-start check|os-check|os-install|packages|hostfile
 #                                   runs m17os-autoupdate --check (OS and
 #                                   packages), m17os-upgrade --check or
-#                                   --install, or m17os-autoupdate
-#                                   --packages, in the background; prints
-#                                   started=TIME
-#   admin-helper job-status check|os-check|os-install|packages|restore
+#                                   --install, m17os-autoupdate --packages,
+#                                   or m17os-hostfile --web (the downloaded
+#                                   reflector list), in the background;
+#                                   prints started=TIME
+#   admin-helper job-status check|os-check|os-install|packages|hostfile|restore
 #                                   state=running|ok|failed, exit=, started=,
 #                                   then its output as "log: " lines
 #   admin-helper rollback           switches to the previous slot and reboots
@@ -127,6 +128,7 @@ FIRMWARE="${M17OS_FIRMWARE:-/usr/local/bin/m17os-firmware}"
 UPGRADE="${M17OS_UPGRADE:-/usr/local/bin/m17os-upgrade}"
 ROLLBACK="${M17OS_ROLLBACK:-/usr/local/bin/m17os-rollback}"
 AUTOUPDATE="${M17OS_AUTOUPDATE:-/usr/local/bin/m17os-autoupdate}"
+HOSTFILE="${M17OS_HOSTFILE_TOOL:-/usr/local/bin/m17os-hostfile}"
 SLOT_INFO="${M17OS_SLOT_INFO:-/usr/local/bin/m17os-slot-info}"
 AUTOUPDATE_STATUS="${M17OS_STATE_DIR:-/var/lib/m17os}/autoupdate.status"
 SYSLOG="${M17OS_SYSLOG:-/var/log/messages}"
@@ -266,10 +268,10 @@ valid_ssid() {
 }
 
 # job_paths NAME - the status, log and pid files of background job NAME
-JOBS="check os-check os-install packages restore"
+JOBS="check os-check os-install packages hostfile restore"
 job_paths() {
 	case "$1" in
-		check|os-check|os-install|packages|restore) ;;
+		check|os-check|os-install|packages|hostfile|restore) ;;
 		*) die "unknown job: $1" ;;
 	esac
 	jstatus="$RUN/job-$1.status"; jlog="$RUN/job-$1.log"; jpid="$RUN/job-$1.pid"
@@ -563,7 +565,7 @@ case "${1:-}" in
 		exit 0
 		;;
 	job-start)
-		[ $# -eq 2 ] || die "usage: job-start check|os-check|os-install|packages"
+		[ $# -eq 2 ] || die "usage: job-start check|os-check|os-install|packages|hostfile"
 		[ "$2" != restore ] || die "use restore-start"
 		job_paths "$2"
 		mkdir -p "$RUN"
@@ -573,6 +575,7 @@ case "${1:-}" in
 			os-install) prog="$UPGRADE" cmd="--install" ;;
 			packages) prog="$AUTOUPDATE" cmd="--packages" ;;
 			check) prog="$AUTOUPDATE" cmd="--check" ;;
+			hostfile) prog="$HOSTFILE" cmd="--web" ;;
 		esac
 		started=$(date +%s)
 		printf 'state=running\nstarted=%s\n' "$started" > "$jstatus"
@@ -592,7 +595,7 @@ case "${1:-}" in
 		echo "started=$started"
 		;;
 	job-status)
-		[ $# -eq 2 ] || die "usage: job-status check|os-check|os-install|packages|restore"
+		[ $# -eq 2 ] || die "usage: job-status check|os-check|os-install|packages|hostfile|restore"
 		job_paths "$2"
 		[ -f "$jstatus" ] || exit 0
 		pid=$(cat "$jpid" 2>/dev/null)
