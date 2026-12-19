@@ -61,7 +61,17 @@ On a phone or computer on the same network, open **`http://m17-hotspot.local/`**
 - **Admin** needs the admin password. It has every setting from the wizard and more: the HAT's firmware, the gateway's whole configuration (Expert), updates, backups, logs, and restarting or shutting down the hotspot. **System → Run setup again** goes back through the wizard.
 - **Help** explains the dashboard and each admin page.
 
-Try it: key up your M17 radio on the hotspot's frequency. You should appear in the card at the top of the dashboard.
+## 6. Try it with your radio
+
+1. Set your radio to M17 on the hotspot's frequency, with **`/ECHO`** as the destination (`#ECHO` works too).
+2. Key up and say something. You should appear in the card at the top of the dashboard.
+3. Let go, and the hotspot plays your transmission back. If it sounds clear, your radio and the hotspot hear each other well.
+4. Set the destination to **`/INFO`** and key up briefly. The hotspot says which reflector it's linked to.
+5. Set the destination back to `@ALL` to talk through the reflector. Until you do, your voice stays on the hotspot.
+
+Both also work as text messages, if your radio can send them. If nothing comes back, see [Nobody is heard, or the radio doesn't transmit](troubleshooting.md#nobody-is-heard-or-the-radio-doesnt-transmit).
+
+The hotspot also speaks by itself when its link to the reflector is made, lost, not answered or refused, so expect to hear "is linked to" and the reflector's name after it starts. To turn that off, add `AnnounceLinks=false` under `[Reflector]` on the **Expert** admin page. The [m17-gateway documentation](https://github.com/jancona/m17/blob/master/docs/m17-gateway-commands.md) has the details.
 
 ## Turning it off
 
