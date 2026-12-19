@@ -64,7 +64,7 @@ ls /boot/firmware/bcm2710-rpi-zero-2-w.dtb /boot/firmware/bcm2712-rpi-5-b.dtb >/
 [ -L /lib/modules ] && [ -n "$(ls -A /lib/modules/)" ] && ok || fail "/lib/modules not populated"
 
 section "Services"
-for s in m17os-data-resize m17os-varlog m17os-clock m17os-bindmounts m17os-config m17os-boot-watchdog wpa_supplicant dhcpcd; do
+for s in m17os-data-resize m17os-varlog m17os-clock m17os-bindmounts m17os-config m17os-boot-watchdog machine-id wpa_supplicant dhcpcd; do
 	[ -L "/etc/runlevels/boot/$s" ] && ok || fail "$s not in boot runlevel"
 done
 for s in dropbear crond ntpd avahi-daemon nginx m17-gateway m17-web m17os-health-check; do
@@ -84,9 +84,34 @@ order=$(/usr/libexec/rc/bin/rc-depend -s $(ls /etc/runlevels/boot) 2>&1 | tr ' '
 pos() { echo "$order" | grep -nx "$1" | cut -d: -f1; }
 [ -n "$(pos syslog)" ] && [ "$(pos m17os-clock)" -lt "$(pos syslog)" ] && [ "$(pos m17os-config)" -lt "$(pos syslog)" ] && ok || \
 	fail "boot order: $(echo $order)"
+[ -n "$(pos machine-id)" ] && [ "$(pos m17os-bindmounts)" -lt "$(pos machine-id)" ] && ok || \
+	fail "machine-id not after m17os-bindmounts: $(echo $order)"
 getent passwd ntp >/dev/null && ok || fail "no ntp user for the ntpd service"
 [ -x /usr/lib/ssh/sftp-server ] && ok || fail "no sftp-server, so scp to the hotspot fails"
 grep -q 'rc-service ntpd status' /usr/lib/dhcpcd/dhcpcd-hooks/30-time-sync && ok || fail "time-sync hook not updated"
+
+section "Each hotspot generates its own machine ID"
+[ -f /etc/machine-id ] && [ ! -s /etc/machine-id ] && ok || fail "the image has a machine ID: $(cat /etc/machine-id)"
+[ -s /var/lib/dbus/machine-id ] && fail "the image has a D-Bus machine ID" || ok
+# A container can't mount, so a symlink stands in for the bind mount. Run
+# as the first boot, then as the first boot of an OS update (empty again).
+# In a subshell, with only the files: the rest of the service is left out.
+boot_machine_id() (
+	ebegin() { :; }; eend() { return "${1:-0}"; }; ewarn() { :; }
+	mount() { ln -sf "$2" "$3"; }
+	. /etc/init.d/m17os-bindmounts
+	ENSURE_DIRS=""; PERSIST_ROOTS=""
+	start
+	. /etc/init.d/machine-id
+	start
+)
+boot_machine_id
+id1=$(cat /data/etc/machine-id)
+echo "$id1" | grep -qxE '[0-9a-f]{32}' && ok || fail "no machine ID generated on /data: '$id1'"
+rm -f /etc/machine-id && : > /etc/machine-id
+boot_machine_id
+check "machine ID kept by an OS update" "$id1" "$(cat /etc/machine-id)"
+rm -f /etc/machine-id /data/etc/machine-id && : > /etc/machine-id
 
 section "Accounts that own files on /data keep their IDs"
 # m17-apk's packages create them with fixed IDs from the 900 block, which

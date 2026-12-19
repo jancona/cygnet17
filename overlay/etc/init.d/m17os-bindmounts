@@ -8,7 +8,7 @@
 # /etc/<name>/ and /var/lib/<name>/ when the rootfs has that directory. An
 # empty /data directory is first seeded from the rootfs defaults, so a new
 # persistent directory only needs to exist in the rootfs and in
-# ENSURE_DIRS below.
+# ENSURE_DIRS below. ENSURE_FILES does the same for single files.
 
 description="Bind mount /data/etc/* and /data/var/lib/* over /etc and /var/lib" # used by OpenRC
 
@@ -17,6 +17,11 @@ PERSIST_ROOTS="etc var/lib"
 # Always persisted: created on /data when the rootfs has them, so systems
 # whose /data predates them pick them up too.
 ENSURE_DIRS="etc/dropbear etc/wpa_supplicant etc/dhcpcd etc/m17-gateway var/lib/m17-gateway var/lib/m17-web var/lib/m17os"
+
+# Single files, for the ones directly in /etc. Each starts out empty on
+# /data, not seeded from the rootfs: Alpine's machine-id service fills in
+# machine-id when it's empty.
+ENSURE_FILES="etc/machine-id"
 
 depend() {
 	need localmount
@@ -57,6 +62,15 @@ start() {
 		done
 	done
 
+	for file in $ENSURE_FILES; do
+		[ -f "/$file" ] || continue
+		if [ ! -f "/data/$file" ]; then
+			mkdir -p "/data/${file%/*}"
+			: > "/data/$file"
+		fi
+		mount --bind "/data/$file" "/$file"
+	done
+
 	eend 0
 }
 
@@ -74,6 +88,10 @@ stop() {
 			# mounts from the same filesystem
 			grep -q " $dest " /proc/mounts && umount "$dest"
 		done
+	done
+
+	for file in $ENSURE_FILES; do
+		grep -q " /$file " /proc/mounts && umount "/$file"
 	done
 
 	eend 0
