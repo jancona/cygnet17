@@ -785,6 +785,55 @@ touch "$GC/old"
 out=$(printf '[General]\nCallsign=W1AW\n' | gc gateway-config-save 2>&1); st=$?
 check "old gateway can't check" "2 admin-helper: this m17-gateway can't check settings; update it first" "$st $out"
 check "old gateway: nothing saved" "Callsign=N1ADJ" "$(ini | tail -n 1)"
+rm "$GC/old"
+
+# ── admin-helper override-hosts-* (stand-in gateway) ─────────────────
+# The stand-in wants M17-MINE, the reflector it links to, in the override
+# file its settings name
+OH="$GC/OverrideHosts.txt"
+cat > "$GC/gwhosts" <<'EOS'
+#!/bin/sh
+[ -f "${0%/*}/old" ] && { echo "flag provided but not defined: -check-config" >&2; exit 2; }
+f=$(sed -n 's/^OverrideHostFile=//p' "$3")
+grep -q '^Name=M17-MINE' "$3" || { echo "error: settings not passed on"; exit 1; }
+grep -q '^M17-MINE ' "$f" || { echo "error: M17-MINE isn't in $f"; exit 1; }
+grep -q '^M17-ODD ' "$f" && echo "warning: M17-ODD is ignored"
+exit 0
+EOS
+chmod +x "$GC/gwhosts"
+oh() { M17OS_RUN="$HR" M17OS_GATEWAY_INI="$GC/hosts.ini" M17OS_GATEWAY_BIN="$GC/gwhosts" M17OS_OVERRIDE_HOSTS="$OH" sh "$REPO_DIR/overlay/usr/local/libexec/m17os/admin-helper" "$@"; }
+printf '[Reflector]\nName=M17-MINE\nOverrideHostFile = %s \n[Log]\nLevel=INFO\n' "$OH" > "$GC/hosts.ini"
+echo 'M17-MINE 192.0.2.1 17000' > "$OH"
+chmod 664 "$OH"
+check "hosts: nothing to go back to" "previous=no" "$(oh override-hosts-status)"
+out=$(printf 'M17-MINE 192.0.2.2 17000\nM17-ODD x 1\n' | oh override-hosts-check); st=$?
+check "hosts: check ok, warning" "0 warning: M17-ODD is ignored" "$st $out"
+check "hosts: check saves nothing" "M17-MINE 192.0.2.1 17000" "$(cat "$OH")"
+out=$(: | oh override-hosts-save); st=$?
+check "hosts: removing the linked reflector refused" "1 error: M17-MINE isn't in OverrideHosts.txt|M17-MINE 192.0.2.1 17000" "$st $out|$(cat "$OH")"
+[ -e "$OH.prev" ] && fail "hosts: refused save kept a .prev" || ok
+out=$(echo 'M17-MINE 192.0.2.2 17000' | oh override-hosts-save); st=$?
+check "hosts: saved" "0 saved|M17-MINE 192.0.2.2 17000|M17-MINE 192.0.2.1 17000" "$st $out|$(cat "$OH")|$(cat "$OH.prev")"
+check "hosts: previous kept" "previous=yes" "$(oh override-hosts-status)"
+check "hosts: mode kept" "-rw-rw-r--" "$(ls -l "$OH" | cut -c 1-10)"
+out=$(oh override-hosts-restore); st=$?
+check "hosts: restore swaps back" "0 restored|M17-MINE 192.0.2.1 17000|M17-MINE 192.0.2.2 17000" "$st $out|$(cat "$OH")|$(cat "$OH.prev")"
+: > "$OH.prev"
+out=$(oh override-hosts-restore); st=$?
+check "hosts: restore checks too" "1 error: M17-MINE isn't in OverrideHosts.txt|M17-MINE 192.0.2.1 17000" "$st $out|$(cat "$OH")"
+touch "$GC/old"
+out=$(echo 'M17-MINE 192.0.2.9 17000' | oh override-hosts-save 2>&1); st=$?
+check "hosts: old gateway can't check" "2 admin-helper: this m17-gateway can't check settings; update it first|M17-MINE 192.0.2.1 17000" "$st $out|$(cat "$OH")"
+rm "$GC/old" "$OH.prev"
+ln -s "$GC/elsewhere" "$OH.prev"
+echo 'M17-MINE 192.0.2.9 17000' | oh override-hosts-save >/dev/null 2>&1; check "hosts: a link refused" 2 "$?"
+[ -e "$GC/elsewhere" ] && fail "hosts: wrote through a link" || ok
+rm "$OH.prev"
+sed -i.bak 's|^OverrideHostFile.*|OverrideHostFile=/elsewhere|' "$GC/hosts.ini"
+echo 'M17-MINE 192.0.2.9 17000' | oh override-hosts-save >/dev/null 2>&1; check "hosts: another override file refused" 2 "$?"
+left=""
+for f in "$HR"/*override*; do [ -e "$f" ] && left="$left $f"; done
+[ -n "$left" ] && fail "host files left in the run directory:$left" || ok
 
 # ── admin-helper: settings backups ───────────────────────────────────
 BK="$T/bk"

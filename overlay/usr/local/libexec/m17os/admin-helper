@@ -95,6 +95,25 @@
 #   admin-helper gateway-config-restore
 #                                   swaps m17-gateway.ini and .prev back and
 #                                   restarts the gateway
+#   admin-helper override-hosts-status
+#                                   "previous=yes" if override-hosts-restore
+#                                   has a file to go back to, else
+#                                   "previous=no"
+#   admin-helper override-hosts-check
+#                                   checks the OverrideHosts.txt on stdin (it
+#                                   may be empty) with m17-gateway
+#                                   -check-config and the current settings:
+#                                   prints as gateway-config-check does
+#   admin-helper override-hosts-save
+#                                   checks it the same way; without errors,
+#                                   keeps the current file as
+#                                   OverrideHosts.txt.prev, installs the new
+#                                   one and restarts the gateway, then prints
+#                                   "saved"
+#   admin-helper override-hosts-restore
+#                                   checks the previous file the same way;
+#                                   without errors, swaps the two, restarts
+#                                   the gateway and prints "restored"
 
 PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 WPA_CONF="${M17OS_WPA_CONF:-/etc/wpa_supplicant/wpa_supplicant.conf}"
@@ -114,6 +133,7 @@ SYSLOG="${M17OS_SYSLOG:-/var/log/messages}"
 GATEWAY_INI="${M17OS_GATEWAY_INI:-/etc/m17-gateway.ini}"
 GATEWAY_BIN="${M17OS_GATEWAY_BIN:-/opt/m17/m17-gateway/m17-gateway}"
 GATEWAY_INI_MAX=65536
+OVERRIDE_HOSTS="${M17OS_OVERRIDE_HOSTS:-/var/lib/m17-gateway/OverrideHosts.txt}"
 M17_WEB="${M17OS_M17_WEB:-/usr/bin/m17-web}"
 HAT="${M17OS_HAT:-/usr/local/bin/m17os-hat}"
 LIB_DIR="${M17OS_LIB:-/usr/local/lib/m17os}"
@@ -150,6 +170,11 @@ check_gateway_config() {
 	NEW_INI="$RUN/gateway.ini.new"
 	(umask 077; head -c "$GATEWAY_INI_MAX" > "$NEW_INI")
 	[ -s "$NEW_INI" ] || { rm -f "$NEW_INI"; die "no settings on stdin"; }
+	run_config_check
+}
+
+# run_config_check - check_gateway_config's check, of $NEW_INI
+run_config_check() {
 	out=$("$GATEWAY_BIN" -check-config -config "$NEW_INI" 2>"$RUN/gateway-check.err")
 	st=$?
 	err=$(tail -n 3 "$RUN/gateway-check.err")
@@ -162,6 +187,38 @@ check_gateway_config() {
 		*"flag provided but not defined"*) die "this m17-gateway can't check settings; update it first" ;;
 	esac
 	die "m17-gateway -check-config failed: $err"
+}
+
+# check_override_hosts - read an OverrideHosts.txt from stdin into
+# $RUN/override-hosts.new and check it with the gateway: the current settings,
+# but with that file. Prints and returns as check_gateway_config does. It
+# catches removing the entry for the reflector the gateway links to.
+check_override_hosts() {
+	# Root writes these, in a directory the gateway's user can write
+	[ ! -L "$OVERRIDE_HOSTS" ] && [ ! -L "$OVERRIDE_HOSTS.prev" ] || die "$OVERRIDE_HOSTS is a link"
+	mkdir -p "$RUN"
+	NEW_HOSTS="$RUN/override-hosts.new"
+	NEW_INI="$RUN/override-hosts.ini"
+	head -c "$GATEWAY_INI_MAX" > "$NEW_HOSTS"
+	(umask 077; awk -v cur="$OVERRIDE_HOSTS" -v new="$NEW_HOSTS" '
+		/^[[:space:]]*\[/ { insec = ($0 ~ /^[[:space:]]*\[Reflector\]/) }
+		insec && /^[[:space:]]*OverrideHostFile[[:space:]]*=/ {
+			v = $0
+			sub(/^[^=]*=[[:space:]]*/, "", v); sub(/[[:space:]]*$/, "", v)
+			if (v == cur) { print "OverrideHostFile=" new; found = 1; next }
+		}
+		{ print }
+		END { exit !found }
+	' "$GATEWAY_INI" > "$NEW_INI") || {
+		rm -f "$NEW_INI" "$NEW_HOSTS"
+		die "the gateway's settings don't use $OVERRIDE_HOSTS (OverrideHostFile in [Reflector])"
+	}
+	checked=$(run_config_check)
+	st=$?
+	[ -n "$checked" ] && printf '%s\n' "$checked" | sed "s|$NEW_HOSTS|OverrideHosts.txt|g"
+	rm -f "$NEW_INI"
+	[ "$st" -le 1 ] || { rm -f "$NEW_HOSTS"; exit "$st"; }
+	return "$st"
 }
 
 # restart_gateway - restart m17-gateway if it starts with the system. Not
@@ -596,6 +653,35 @@ case "${1:-}" in
 		rm -f "$RUN/gateway.ini.swap"
 		restart_gateway
 		echo restored
+		;;
+	override-hosts-status)
+		[ $# -eq 1 ] || die "override-hosts-status takes no arguments"
+		if [ -f "$OVERRIDE_HOSTS.prev" ]; then echo "previous=yes"; else echo "previous=no"; fi
+		;;
+	override-hosts-check)
+		[ $# -eq 1 ] || die "override-hosts-check takes no arguments"
+		check_override_hosts
+		st=$?
+		rm -f "$NEW_HOSTS"
+		exit $st
+		;;
+	override-hosts-save|override-hosts-restore)
+		[ $# -eq 1 ] || die "$1 takes no arguments"
+		if [ "$1" = override-hosts-restore ]; then
+			[ -f "$OVERRIDE_HOSTS.prev" ] || die "no previous file"
+			check_override_hosts < "$OVERRIDE_HOSTS.prev"
+		else
+			check_override_hosts
+		fi || { rm -f "$NEW_HOSTS"; exit 1; }
+		# Into the existing file, keeping its owner and mode (the
+		# gateway's group may edit it)
+		[ -f "$OVERRIDE_HOSTS" ] || install -o m17-gateway -g m17-gateway-control -m 664 /dev/null "$OVERRIDE_HOSTS" ||
+			die "can't create $OVERRIDE_HOSTS"
+		cp -p "$OVERRIDE_HOSTS" "$OVERRIDE_HOSTS.prev" || die "can't keep the current file"
+		cat "$NEW_HOSTS" > "$OVERRIDE_HOSTS" || die "can't write $OVERRIDE_HOSTS"
+		rm -f "$NEW_HOSTS"
+		restart_gateway
+		if [ "$1" = override-hosts-restore ]; then echo restored; else echo saved; fi
 		;;
 	backup-create)
 		[ $# -eq 1 ] || die "backup-create takes no arguments"
