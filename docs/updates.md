@@ -25,7 +25,7 @@ Your own reflectors, on the **Expert** admin page, stay as they are.
 
 ## The Updates page
 
-<img src="assets/screenshots/updates.png" width="1000" alt="The Updates admin page: the running and previous versions, buttons to check for updates and go back, and the automatic update choices">
+<img src="assets/screenshots/updates.png" width="1000" alt="The Updates admin page: the running and previous versions, buttons to check for updates and go back, the automatic update choices, and when the reflector list was last updated">
 
 The **Updates** admin page shows the system version that's running and the previous one, and what the last automatic check found. From there you can:
 
@@ -35,10 +35,10 @@ The **Updates** admin page shows the system version that's running and the previ
   - **Install it automatically** (recommended);
   - **Only check:** record what's available, and install it yourself;
   - **Don't check.**
-- **Update hostfiles:** download the reflector list now.
 - Choose the **hour** updates run. The hotspot may restart then, so pick a quiet time.
+- See when the reflector list was last updated, under **Hostfiles**, and press **Update now** to download it again.
 
-These are also in the setup wizard's Updates step, and in [`m17-config.txt`](boot-config.md) (`auto_update` and `update_hour`).
+The automatic update choices are also in the setup wizard's Updates step, and in [`m17-config.txt`](boot-config.md) (`auto_update` and `update_hour`).
 
 ## Two copies of the system
 
