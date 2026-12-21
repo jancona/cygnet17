@@ -774,6 +774,7 @@ done
 check "callsign for the display" "$(ini_get /etc/m17-gateway.ini General Callsign)" "$(ini_get /run/mmdvm-display/host.ini General Callsign)"
 check "frequency for the display" "$(ini_get /etc/m17-gateway.ini Radio RXFrequency)" "$(ini_get /run/mmdvm-display/host.ini Modem RXFrequency)"
 ini_set $display_ini General Display Dummy
+check "status screen settings for the admin pages" "display=Dummy type=3 rotate=0" "$(/usr/local/libexec/m17os/admin-helper display-status | tr '\n' ' ' | sed 's/ $//')"
 
 section "Setup wizard (m17-web) behind nginx"
 [ -L /etc/runlevels/default/m17-web ] && ok || fail "m17-web not in the default runlevel"
