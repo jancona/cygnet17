@@ -19,7 +19,7 @@ Download the image, write it to a card, boot, and set it up from your phone. No 
 |---|---|
 | **Base** | Alpine Linux userland with the Raspberry Pi OS kernel and firmware, from [RasPINE](https://github.com/MW0MWZ/RasPINE) |
 | **Hardware** | Raspberry Pi Zero W, Zero 2 W, 3, 4, 5 (one 32-bit armhf image for all) |
-| **M17** | m17-gateway; m17-web behind nginx; Mosquitto, for the gateway's status over MQTT; HAT firmware (CC1200, MMDVM_HS, MMDVM) and the SX1255 I2S codec overlay, from the [m17-apk](https://github.com/jancona/m17-apk) package repository; stm32flash |
+| **M17** | m17-gateway; m17-web behind nginx; Mosquitto, for the gateway's status over MQTT; MMDVM-Display for a status screen (off until `Display` is set in `/etc/mmdvm-display/MMDVM-Display.ini`); HAT firmware (CC1200, MMDVM_HS, MMDVM) and the SX1255 I2S codec overlay, from the [m17-apk](https://github.com/jancona/m17-apk) package repository; stm32flash |
 | **Updates** | A/B root partitions with boot watchdog, health check and automatic rollback, based on [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS) |
 | **Footprint** | Logs in RAM to spare the SD card, except the gateway's activity log (one line per event) and the update events log, which are kept on `/data` so they survive reboots; settings on a separate `/data` partition |
 
@@ -51,7 +51,7 @@ How it works:
 - The card has two root partitions. An update is written to the one that isn't running, and its kernel and device trees go to that slot's own directory on the boot partition (`slotA/`, `slotB/`). Switching slots means changing one line, `os_prefix=` in `config.txt`, so the running system is never modified.
 - After switching, the new slot is **pending**. On each boot the watchdog counts an attempt. Then the health check waits for the network (if one is configured), m17-gateway (if a callsign is set) and the dashboard. Hooks live in `/etc/m17os/health.d/`. If they pass, the slot is marked good. If they don't, the Pi reboots, and after three failed attempts it switches back to the previous slot.
 - Upgrades, pending boots, health check results and rollbacks are recorded in `/data/log/m17os-events.log`, which survives the reboots they cause.
-- `/data` holds everything that must survive an update: WiFi, SSH keys, the gateway configuration and host files, m17-web's settings and history, home directories, the `m17` password, the machine ID (generated on first boot), and the DHCP client ID.
+- `/data` holds everything that must survive an update: WiFi, SSH keys, the gateway configuration and host files, the display settings, m17-web's settings and history, home directories, the `m17` password, the machine ID (generated on first boot), and the DHCP client ID.
 - If a slot won't boot at all, put the card in a PC and change `os_prefix=slotA/` to `os_prefix=slotB/` (or the reverse) at the end of `config.txt`.
 
 ### Automatic updates
