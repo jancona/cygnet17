@@ -42,6 +42,7 @@ Cygnet is free software. It's Alpine Linux with the Raspberry Pi OS kernel from 
 
 - [m17-gateway](https://github.com/jancona/m17), which connects the radio to M17 reflectors;
 - [m17-web](https://github.com/jancona/m17-web), the setup wizard, dashboard and admin pages;
+- the MMDVM firmware for many of the HATs, and MMDVM-Display and MMDVM-Info for a status screen, all originally by Jonathan Naylor, G4KLX;
 - the [m17-apk](https://github.com/jancona/m17-apk) packages they come in, with the HATs' firmware.
 
 The image itself is built in [jancona/cygnet17](https://github.com/jancona/cygnet17), where you can also [report a problem](https://github.com/jancona/cygnet17/issues). Want more than M17 (DMR, D-Star, YSF and so on)? [WPSD](https://wpsd.radio/) is the place for that.
