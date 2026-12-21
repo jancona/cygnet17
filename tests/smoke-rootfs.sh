@@ -760,6 +760,7 @@ display_start_pre() (
 	einfo() { :; }; eerror() { echo "$*"; }
 	checkpath() { while [ $# -gt 1 ]; do shift; done; case "$1" in *.log) : > "$1" ;; *) mkdir -p "$1" ;; esac; }
 	mkdir -p /run/mmdvm-display /var/log/mmdvm-display
+	# shellcheck disable=SC1090 # one of the two services
 	. "/etc/init.d/$1"
 	start_pre
 )
