@@ -115,6 +115,16 @@
 #                                   checks the previous file the same way;
 #                                   without errors, swaps the two, restarts
 #                                   the gateway and prints "restored"
+#   admin-helper display-status     the status screen's settings: display=,
+#                                   type=, rotate= (the OLED ones), as in
+#                                   MMDVM-Display.ini
+#   admin-helper display-set off    turns the status screen off, and blanks
+#                                   it if it's an OLED
+#   admin-helper display-set oled TYPE ROTATE
+#                                   turns on an OLED: TYPE is 3 (SSD1306) or
+#                                   6 (SH1106), ROTATE 1 for upside down,
+#                                   else 0. Both print "saved"; the gateway
+#                                   isn't restarted
 
 PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 WPA_CONF="${M17OS_WPA_CONF:-/etc/wpa_supplicant/wpa_supplicant.conf}"
@@ -136,6 +146,8 @@ GATEWAY_INI="${M17OS_GATEWAY_INI:-/etc/m17-gateway.ini}"
 GATEWAY_BIN="${M17OS_GATEWAY_BIN:-/opt/m17/m17-gateway/m17-gateway}"
 GATEWAY_INI_MAX=65536
 OVERRIDE_HOSTS="${M17OS_OVERRIDE_HOSTS:-/var/lib/m17-gateway/OverrideHosts.txt}"
+DISPLAY_INI="${M17OS_DISPLAY_INI:-/etc/mmdvm-display/MMDVM-Display.ini}"
+DISPLAY_MESSAGE="${M17OS_DISPLAY_MESSAGE:-/usr/bin/mmdvm-display-message}"
 M17_WEB="${M17OS_M17_WEB:-/usr/bin/m17-web}"
 HAT="${M17OS_HAT:-/usr/local/bin/m17os-hat}"
 LIB_DIR="${M17OS_LIB:-/usr/local/lib/m17os}"
@@ -685,6 +697,38 @@ case "${1:-}" in
 		rm -f "$NEW_HOSTS"
 		restart_gateway
 		if [ "$1" = override-hosts-restore ]; then echo restored; else echo saved; fi
+		;;
+	display-status)
+		[ $# -eq 1 ] || die "display-status takes no arguments"
+		[ -f "$DISPLAY_INI" ] || die "no $DISPLAY_INI"
+		. "$LIB_DIR/ini.sh"
+		echo "display=$(ini_get "$DISPLAY_INI" General Display)"
+		echo "type=$(ini_get "$DISPLAY_INI" OLED Type)"
+		echo "rotate=$(ini_get "$DISPLAY_INI" OLED Rotate)"
+		;;
+	display-set)
+		case "$*" in
+			"display-set off"|"display-set oled "[36]" "[01]) ;;
+			*) die "usage: display-set off | display-set oled 3|6 0|1" ;;
+		esac
+		[ -f "$DISPLAY_INI" ] || die "no $DISPLAY_INI"
+		. "$LIB_DIR/ini.sh"
+		if [ "$2" = off ]; then
+			"$RC_SERVICE" mmdvm-display stop >/dev/null 2>&1
+			"$RC_SERVICE" mmdvm-info stop >/dev/null 2>&1
+			# An OLED keeps its last picture until it loses power, so
+			# blank it, while the settings still say which one it is
+			"$DISPLAY_MESSAGE" "$DISPLAY_INI" " " >/dev/null 2>&1
+			ini_set "$DISPLAY_INI" General Display Dummy || die "can't write $DISPLAY_INI"
+		else
+			ini_set "$DISPLAY_INI" OLED Type "$3" &&
+				ini_set "$DISPLAY_INI" OLED Rotate "$4" &&
+				ini_set "$DISPLAY_INI" General Display OLED || die "can't write $DISPLAY_INI"
+			"$RC_SERVICE" mmdvm-info restart >/dev/null 2>&1 &&
+				"$RC_SERVICE" mmdvm-display restart >/dev/null 2>&1 ||
+				die "saved, but the status screen's services didn't start"
+		fi
+		echo saved
 		;;
 	backup-create)
 		[ $# -eq 1 ] || die "backup-create takes no arguments"

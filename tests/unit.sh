@@ -835,6 +835,37 @@ left=""
 for f in "$HR"/*override*; do [ -e "$f" ] && left="$left $f"; done
 [ -n "$left" ] && fail "host files left in the run directory:$left" || ok
 
+# ── admin-helper display-* (the status screen) ───────────────────────
+DS="$T/ds"
+mkdir -p "$DS"
+printf '[General]\n# Valid values are Dummy, OLED\nDisplay=Dummy\n\n[Nextion]\nPort=/dev/ttyUSB0\n\n[OLED]\nType=3\nScroll=0\nRotate=0\n' > "$DS/display.ini"
+cp "$DS/display.ini" "$DS/orig.ini"
+printf '#!/bin/sh\necho "$*" >> "%s"\n[ ! -e "%s" ]\n' "$DS/calls" "$DS/broken" > "$DS/rc-service"
+printf '#!/bin/sh\necho "message [$2] $(grep ^Display= "$1")" >> "%s"\n' "$DS/calls" > "$DS/message"
+chmod +x "$DS/rc-service" "$DS/message"
+ds() {
+	: > "$DS/calls"
+	M17OS_DISPLAY_INI="$DS/display.ini" M17OS_DISPLAY_MESSAGE="$DS/message" M17OS_RC_SERVICE="$DS/rc-service" M17OS_LIB="$LIB" \
+		sh "$REPO_DIR/overlay/usr/local/libexec/m17os/admin-helper" "$@"
+}
+calls() { tr '\n' '|' < "$DS/calls"; }
+check "display: off at first" "display=Dummy type=3 rotate=0" "$(ds display-status | tr '\n' ' ' | sed 's/ $//')"
+out=$(ds display-set oled 6 1); st=$?
+check "display: turned on" "0 saved|mmdvm-info restart|mmdvm-display restart|" "$st $out|$(calls)"
+check "display: settings" "display=OLED type=6 rotate=1" "$(ds display-status | tr '\n' ' ' | sed 's/ $//')"
+check "display: only those lines changed" 3 "$(diff "$DS/orig.ini" "$DS/display.ini" | grep -c '^[>+][^+]')"
+out=$(ds display-set off); st=$?
+check "display: turned off and blanked first" "0 saved|mmdvm-display stop|mmdvm-info stop|message [ ] Display=OLED|" "$st $out|$(calls)"
+check "display: off, type kept" "display=Dummy type=6 rotate=1" "$(ds display-status | tr '\n' ' ' | sed 's/ $//')"
+for a in "" "on" "oled" "oled 6" "oled 5 0" "oled 6 2" "oled 6 0 x" "off x"; do
+	# shellcheck disable=SC2086 # several arguments
+	ds display-set $a >/dev/null 2>&1; check "display-set $a refused" "2 " "$? $(calls)"
+done
+touch "$DS/broken"
+ds display-set oled 6 0 >/dev/null 2>&1; check "display: services that don't start reported" 2 "$?"
+rm "$DS/display.ini" "$DS/broken"
+ds display-status >/dev/null 2>&1; check "display: no settings file" 2 "$?"
+
 # ── admin-helper: settings backups ───────────────────────────────────
 BK="$T/bk"
 mkdir -p "$BK/run" "$BK/copies" "$BK/bin" "$BK/etc"
