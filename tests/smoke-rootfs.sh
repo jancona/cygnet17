@@ -47,7 +47,8 @@ case "$ALPINE_ARCH" in
 esac
 for p in $kernels raspios-firmware nginx doas minisign avahi stm32flash \
 	m17-gateway m17-gateway-openrc m17-firmware-cc1200 m17-firmware-mmdvm-hs \
-	m17-firmware-mmdvm m17-sx1255-overlay m17-web m17-web-openrc; do
+	m17-firmware-mmdvm m17-sx1255-overlay m17-web m17-web-openrc \
+	mmdvm-display mmdvm-display-openrc; do
 	apk info -e "$p" >/dev/null && ok || fail "package $p not installed"
 done
 # m17-web replaced rpi-dashboard, so no PHP
@@ -119,6 +120,7 @@ section "Accounts that own files on /data keep their IDs"
 check "group m17-gateway-control" "m17-gateway-control:900" "$(getent group m17-gateway-control | cut -d: -f1,3)"
 check "user m17-gateway" "m17-gateway:901:901" "$(getent passwd m17-gateway | cut -d: -f1,3,4)"
 check "user m17-web" "m17-web:902:902" "$(getent passwd m17-web | cut -d: -f1,3,4)"
+check "user mmdvm-display" "mmdvm-display:903:903" "$(getent passwd mmdvm-display | cut -d: -f1,3,4)"
 # Whatever goes onto /data (the persisted directories, seeded from these)
 # belongs to root, a static account (below 100), a fixed one (900-999) or
 # a regular user (1000 and up): an account a package numbered (100-899)
@@ -726,6 +728,51 @@ mosquitto -d -c /etc/mosquitto/m17os.conf 2>/tmp/mosquitto.err && sleep 1
 netstat -ltn 2>/dev/null | grep -q '127.0.0.1:1883 ' && ok || fail "mosquitto not on 127.0.0.1:1883: $(cat /tmp/mosquitto.err)"
 netstat -ltn 2>/dev/null | grep -q '127.0.0.1:9001 ' && ok || fail "mosquitto WebSocket listener not on 127.0.0.1:9001"
 netstat -ltn 2>/dev/null | grep -qE '0\.0\.0\.0:(1883|9001) ' && fail "mosquitto listens on every interface" || ok
+
+section "Status screen (mmdvm-display)"
+for s in mmdvm-info mmdvm-display; do
+	[ -L "/etc/runlevels/default/$s" ] && ok || fail "$s not in the default runlevel"
+done
+[ -x /usr/bin/mmdvm-display-message ] && ok || fail "no mmdvm-display-message"
+[ -L /etc/runlevels/shutdown/mmdvm-display-halt ] && ok || fail "mmdvm-display-halt not in the shutdown runlevel"
+# "after" only counts for services in the current runlevel, so make that
+# shutdown for a moment. (mount-ro doesn't run in a container, so it isn't in
+# this order.)
+softlevel=$(cat /run/openrc/softlevel 2>/dev/null)
+mkdir -p /run/openrc
+echo shutdown > /run/openrc/softlevel
+# shellcheck disable=SC2046 # one argument per service
+order=$(/usr/libexec/rc/bin/rc-depend -t ineed -t iuse -t iafter -s $(ls /etc/runlevels/shutdown) 2>/dev/null | tr ' ' '\n' | grep -v '^$')
+if [ -n "$softlevel" ]; then echo "$softlevel" > /run/openrc/softlevel; else rm -f /run/openrc/softlevel; fi
+check "last shutdown step" "mmdvm-display-halt" "$(echo "$order" | tail -1)"
+grep -q "after .*mount-ro" /etc/init.d/mmdvm-display-halt && ok || fail "mmdvm-display-halt not after mount-ro"
+check "poweroff command" "/usr/local/libexec/m17os/poweroff" "$(readlink /sbin/poweroff)"
+[ -x /usr/local/libexec/m17os/poweroff ] && ok || fail "/sbin/poweroff can't run"
+check "reboot command" "/bin/busybox" "$(readlink /sbin/reboot)"
+grep -q '^ENSURE_DIRS=.*etc/mmdvm-display' /etc/init.d/m17os-bindmounts && ok || fail "display settings not kept on /data"
+display_ini=/etc/mmdvm-display/MMDVM-Display.ini
+check "no display by default" Dummy "$(ini_get $display_ini General Display)"
+check "display reads the gateway's topic" "$(ini_get /etc/m17-gateway.ini MQTT Name)" "$(ini_get $display_ini MQTT HostMQTTName)"
+id mmdvm-display | grep -q dialout && ok || fail "mmdvm-display can't open /dev/i2c-1 (not in dialout)"
+# start_pre alone: it refuses without a display, and with one writes what
+# MMDVM-Info reports from the gateway's settings
+display_start_pre() (
+	einfo() { :; }; eerror() { echo "$*"; }
+	checkpath() { while [ $# -gt 1 ]; do shift; done; case "$1" in *.log) : > "$1" ;; *) mkdir -p "$1" ;; esac; }
+	mkdir -p /run/mmdvm-display /var/log/mmdvm-display
+	. "/etc/init.d/$1"
+	start_pre
+)
+for s in mmdvm-info mmdvm-display; do
+	display_start_pre $s >/dev/null 2>&1 && fail "$s starts with no display set" || ok
+done
+ini_set $display_ini General Display OLED
+for s in mmdvm-info mmdvm-display; do
+	display_start_pre $s >/dev/null 2>&1 && ok || fail "$s doesn't start with a display set"
+done
+check "callsign for the display" "$(ini_get /etc/m17-gateway.ini General Callsign)" "$(ini_get /run/mmdvm-display/host.ini General Callsign)"
+check "frequency for the display" "$(ini_get /etc/m17-gateway.ini Radio RXFrequency)" "$(ini_get /run/mmdvm-display/host.ini Modem RXFrequency)"
+ini_set $display_ini General Display Dummy
 
 section "Setup wizard (m17-web) behind nginx"
 [ -L /etc/runlevels/default/m17-web ] && ok || fail "m17-web not in the default runlevel"

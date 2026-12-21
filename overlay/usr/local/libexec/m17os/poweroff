@@ -1,0 +1,7 @@
+#!/bin/sh
+# /sbin/poweroff: BusyBox's, after noting that this is a power-off. BusyBox's
+# init runs the same shutdown steps for a reboot, and the status screen has
+# to know which it is: "Safe to power off" would be wrong during a reboot.
+# See /etc/init.d/mmdvm-display and mmdvm-display-halt.
+[ "$(id -u)" = 0 ] && : > /run/poweroff-requested
+exec /bin/busybox poweroff "$@"

@@ -78,6 +78,10 @@ apk_add \
 # MQTT broker for m17-gateway's status (m17-web subscribes)
 apk_add mosquitto mosquitto-openrc
 
+# A status screen (OLED and others). The services don't start until a display
+# is set in /etc/mmdvm-display/MMDVM-Display.ini.
+apk_add mmdvm-display mmdvm-display-openrc
+
 # The setup access point (started by m17os-netwatch when there's no
 # network, never as services of their own)
 apk_add hostapd dnsmasq
@@ -97,14 +101,16 @@ done
 # After m17os-bindmounts, so the ID is written to /data and OS updates keep it.
 rc-update add machine-id boot
 echo 'rc_after="m17os-bindmounts"' > /etc/conf.d/machine-id
-for s in dropbear crond ntpd avahi-daemon nginx mosquitto m17-gateway m17-web m17os-netwatch m17os-health-check m17os-hostfile; do
+for s in dropbear crond ntpd avahi-daemon nginx mosquitto m17-gateway m17-web mmdvm-info mmdvm-display m17os-netwatch m17os-health-check m17os-hostfile; do
 	rc-update add "$s" default
 done
 # setup-alpine normally adds these. Without mount-ro the root filesystem is
 # never made read-only, so every restart leaves its journal to be replayed.
-for s in killprocs savecache mount-ro; do
+for s in killprocs savecache mount-ro mmdvm-display-halt; do
 	rc-update add "$s" shutdown
 done
+# Notes a power-off for the status screen (BusyBox's link otherwise)
+ln -sf /usr/local/libexec/m17os/poweroff /sbin/poweroff
 
 # ── System settings ──────────────────────────────────────────────────
 echo "$DEFAULT_HOSTNAME" > /etc/hostname
