@@ -75,7 +75,7 @@ The hotspot also speaks by itself when its link to the reflector is made, lost, 
 
 ## Turning it off
 
-Use **Shut down** on the **System** admin page, and wait until the Pi's green light stops flashing before you unplug it. Pulling the power while it's writing can damage the SD card.
+Use **Shut down** on the **System** admin page, and wait until the Pi's green light stops flashing before you unplug it. A [status screen](status-screen.md) tells you when it's safe. Pulling the power while it's writing can damage the SD card.
 
 ## Setting up without the wizard
 
@@ -110,5 +110,6 @@ You don't need to, but you can: `ssh m17@m17-hotspot.local`. The hotspot accepts
 ## Next
 
 - [Troubleshooting](troubleshooting.md) if something didn't work.
+- [Status screen](status-screen.md): turn on the hotspot's small OLED screen, if it has one.
 - [Known issues](known-issues.md) in this release.
 - [Updates and rollback](updates.md): what happens at 3 a.m.
